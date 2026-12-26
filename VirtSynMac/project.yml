@@ -1,0 +1,79 @@
+name: VirtSyn
+options:
+  bundleIdPrefix: com.michaelkennedy
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: PATW8HJXA4
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+  configs:
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: -O
+targets:
+  VirtSynKit:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.michaelkennedy.VirtSynKit
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+        INSTALL_PATH: "@rpath"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @loader_path/Frameworks"
+        # The DSP is hot: optimise it even in Debug so the synth plays smoothly while developing.
+        SWIFT_OPTIMIZATION_LEVEL: -O
+  VirtSyn:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+    dependencies:
+      - target: VirtSynKit
+        embed: true
+      - target: VirtSynAU
+        embed: true
+        codeSign: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.michaelkennedy.VirtSyn
+        PRODUCT_NAME: VirtSyn
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: VirtSyn
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: VirtSyn records the microphone to make new samples you can play across the keyboard.
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        CODE_SIGN_ENTITLEMENTS: App/VirtSyn.entitlements
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  VirtSynAU:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: AUExtension
+        excludes:
+          - Info.plist
+          - "*.entitlements"
+    dependencies:
+      - target: VirtSynKit
+        embed: false
+      - sdk: CoreAudioKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.michaelkennedy.VirtSyn.AU
+        PRODUCT_NAME: VirtSynAU
+        INFOPLIST_FILE: AUExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: AUExtension/VirtSynAU.entitlements
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+        SKIP_INSTALL: YES

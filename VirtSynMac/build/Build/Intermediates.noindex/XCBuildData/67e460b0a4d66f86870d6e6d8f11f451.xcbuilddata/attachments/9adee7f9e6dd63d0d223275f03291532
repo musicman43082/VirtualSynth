@@ -1,0 +1,13 @@
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/Controls.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/KeyboardView.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/LayerCard.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Model/Library.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/MainView.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/PerformancePanel.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/DSP/RealtimeSupport.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Model/Samples.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/DSP/Snapshot.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/DSP/SynthKernel.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Store/SynthStore.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Model/Types.swift
+/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Audio/VirtSynAudioUnit.swift

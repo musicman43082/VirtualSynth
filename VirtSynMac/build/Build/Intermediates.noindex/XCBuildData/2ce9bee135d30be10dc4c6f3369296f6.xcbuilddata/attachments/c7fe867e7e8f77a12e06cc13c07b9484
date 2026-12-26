@@ -1,0 +1,139 @@
+{
+  "" : {
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynKit-primary.dia",
+    "emit-module-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynKit-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynKit-primary-emit-module.dia",
+    "pch" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynKit-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynKit-primary.swiftdeps"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Audio/VirtSynAudioUnit.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/VirtSynAudioUnit~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/DSP/RealtimeSupport.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/RealtimeSupport~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/DSP/Snapshot.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Snapshot~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/DSP/SynthKernel.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthKernel~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Model/Library.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Library~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Model/Samples.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Samples~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Model/Types.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Types~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/Store/SynthStore.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/SynthStore~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/Controls.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/Controls~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/KeyboardView.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/KeyboardView~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/LayerCard.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/LayerCard~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/MainView.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/MainView~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/Shared/UI/PerformancePanel.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSynKit.build/Objects-normal/arm64/PerformancePanel~partial.swiftmodule"
+  }
+}

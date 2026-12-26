@@ -1,0 +1,29 @@
+{
+  "" : {
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSyn-primary.dia",
+    "emit-module-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSyn-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSyn-primary-emit-module.dia",
+    "pch" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSyn-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSyn-primary.swiftdeps"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/App/AudioHost.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/AudioHost~partial.swiftmodule"
+  },
+  "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/App/VirtSynApp.swift" : {
+    "const-values" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp.swiftconstvalues",
+    "dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp.d",
+    "diagnostics" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp.dia",
+    "index-unit-output-path" : "/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp.o",
+    "llvm-bc" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp.bc",
+    "object" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp.o",
+    "swift-dependencies" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp.swiftdeps",
+    "swiftmodule" : "/Users/michaelkennedy/work17VirtSyn/VirtSynMac/build/Build/Intermediates.noindex/VirtSyn.build/Debug/VirtSyn.build/Objects-normal/arm64/VirtSynApp~partial.swiftmodule"
+  }
+}
