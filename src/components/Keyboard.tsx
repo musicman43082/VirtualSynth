@@ -5,13 +5,22 @@ interface Props {
   active: Set<number>
   onNoteOn: (note: number, vel: number) => void
   onNoteOff: (note: number) => void
+  /** Key ranges to draw above the keys (the parts of a split or layered performance). */
+  zones?: Zone[]
+}
+
+export interface Zone {
+  lo: number
+  hi: number
+  color: string
+  label: string
 }
 
 const OCTAVES = 3
 const BLACK = [1, 3, 6, 8, 10]
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 
-export function Keyboard({ octave, active, onNoteOn, onNoteOff }: Props) {
+export function Keyboard({ octave, active, onNoteOn, onNoteOff, zones }: Props) {
   const pointers = useRef(new Map<number, number>())
   const low = (octave + 1) * 12
   const notes = Array.from({ length: OCTAVES * 12 + 1 }, (_, i) => low + i)
@@ -45,7 +54,31 @@ export function Keyboard({ octave, active, onNoteOn, onNoteOff }: Props) {
     pointers.current.delete(e.pointerId)
   }
 
+  // Left edge of a key, in percent of the keyboard width.
+  const high = low + OCTAVES * 12
+  const edge = (n: number) => {
+    if (n <= low) return 0
+    if (n > high) return 100
+    const below = whites.filter((w) => w < n).length
+    return BLACK.includes(n % 12) ? below * ww - ww * 0.3 : below * ww
+  }
+
   return (
+    <>
+      {zones && zones.length > 0 && (
+        <div className="zones" role="list" aria-label="Key zones of the parts">
+          {zones.map((z, i) => {
+            const visible = z.hi >= low && z.lo <= high
+            const left = edge(z.lo)
+            const right = edge(z.hi + 1)
+            return (
+              <div key={i} className="zone-row" role="listitem" aria-label={z.label}>
+                {visible && <div className="zone" title={z.label} style={{ left: `${left}%`, width: `${Math.max(0.6, right - left)}%`, background: z.color }} />}
+              </div>
+            )
+          })}
+        </div>
+      )}
     <div
       className="keyboard"
       onPointerDown={(e) => {
@@ -76,5 +109,6 @@ export function Keyboard({ octave, active, onNoteOn, onNoteOff }: Props) {
           )
         })}
     </div>
+    </>
   )
 }

@@ -1,9 +1,10 @@
-// Patch library: validation/migration, the user's saved patches (localStorage),
-// and JSON import/export.
+// Patch library: validation/migration, the user's saved patches and performances
+// (localStorage), and JSON import/export.
 
-import { analogLayer, defaultFx, FM_ALGOS, FM_OPS, fmLayer, MAX_LAYERS, newId, sampleLayer, type FMOp, type Layer, type Patch } from './types'
+import { analogLayer, defaultFx, FM_ALGOS, FM_OPS, fmLayer, MAX_LAYERS, MAX_PARTS, newId, newPart, sampleLayer, type FMOp, type Layer, type Part, type Patch, type Performance } from './types'
 
 const LIBRARY_KEY = 'virtsyn.library.v1'
+const PERF_LIBRARY_KEY = 'virtsyn.performances.v1'
 const FILE_FORMAT = 'virtsyn-patch'
 const FILE_VERSION = 2
 
@@ -89,6 +90,73 @@ export function storeUserPatches(list: Patch[]): boolean {
 /** Insert or replace by name, keeping the list sorted. */
 export function upsertPatch(list: Patch[], patch: Patch): Patch[] {
   const p = { ...clonePatch(patch), category: 'User' }
+  return [...list.filter((x) => x.name !== p.name), p].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// ---------------------------------------------------------------- performances
+
+const num = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback)
+
+/** Validate an untrusted performance object. Returns null if no part of it is usable. */
+export function normalizePerformance(raw: unknown): Performance | null {
+  if (!isObj(raw) || !Array.isArray(raw.parts)) return null
+  const parts: Part[] = []
+  for (const p of raw.parts.slice(0, MAX_PARTS)) {
+    if (!isObj(p)) continue
+    const patch = normalizePatch(p.patch)
+    if (!patch) continue
+    const lo = Math.round(num(p.lo, 0, 127, 0))
+    parts.push({
+      id: typeof p.id === 'string' ? p.id : newId(),
+      enabled: p.enabled !== false,
+      level: num(p.level, 0, 1, 0.8),
+      pan: num(p.pan, -1, 1, 0),
+      transpose: Math.round(num(p.transpose, -36, 36, 0)),
+      lo,
+      hi: Math.max(lo, Math.round(num(p.hi, 0, 127, 127))),
+      patch,
+    })
+  }
+  if (!parts.length) return null
+  return {
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 60) : 'Untitled',
+    category: typeof raw.category === 'string' ? raw.category : undefined,
+    master: num(raw.master, 0, 1, 1),
+    parts,
+  }
+}
+
+/** A performance that plays one patch across the whole keyboard. */
+export const singlePerformance = (patch: Patch): Performance => ({ name: patch.name, master: 1, parts: [newPart(patch)] })
+
+/** Deep copy with fresh part and layer ids. */
+export function clonePerformance(p: Performance): Performance {
+  return { ...p, parts: p.parts.map((part) => ({ ...part, id: newId(), patch: clonePatch(part.patch) })) }
+}
+
+export function loadUserPerformances(): Performance[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PERF_LIBRARY_KEY) ?? '[]')
+    if (Array.isArray(raw)) return raw.map(normalizePerformance).filter((p): p is Performance => p !== null)
+  } catch {
+    // unreadable library: start empty rather than fail
+  }
+  return []
+}
+
+/** Returns false if the browser refused the write (storage full or disabled). */
+export function storeUserPerformances(list: Performance[]): boolean {
+  try {
+    localStorage.setItem(PERF_LIBRARY_KEY, JSON.stringify(list))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Insert or replace by name, keeping the list sorted. */
+export function upsertPerformance(list: Performance[], perf: Performance): Performance[] {
+  const p = { ...clonePerformance(perf), category: 'User' }
   return [...list.filter((x) => x.name !== p.name), p].sort((a, b) => a.name.localeCompare(b.name))
 }
 

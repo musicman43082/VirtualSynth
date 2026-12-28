@@ -2,15 +2,19 @@
 //
 // Signal path (stereo throughout):
 //   voice → [layer stack: analog | fm | sample] → per-layer amp env + pan
-//         → voice sum → chorus → delay → reverb → master → soft clip → L/R
+//         → part sum → chorus → delay → reverb → part level + balance
+//         → sum of parts → master → soft clip → L/R
+//
+// A performance holds up to four parts. Each part is a complete patch with its own
+// effects and keyboard zone; a note plays every enabled part whose zone contains it.
 
 import { FM_ALGOS, FM_OPS } from './types'
-import type { AnalogLayer, EngineMsg, EnvParams, FMLayer, Fx, Layer, Patch, SampleLayer } from './types'
+import type { AnalogLayer, EngineMsg, EnvParams, FMLayer, Fx, Layer, Part, Performance, SampleLayer } from './types'
 
 const SR = sampleRate
 const TAU = Math.PI * 2
 const QPI = Math.PI / 4
-const MAX_VOICES = 16
+const MAX_VOICES = 24
 const FM_INDEX = 10 // radians of phase modulation from a modulator at full level
 const HEADROOM = 0.35
 
@@ -467,7 +471,8 @@ function makeLayerVoice(p: Layer, note: number, vel: number): LayerVoice {
 }
 
 class Voice {
-  note = 0
+  key = 0 // the key that was pressed (the sounding note also includes the part's transpose)
+  part: PartState | null = null
   active = false
   held = false // key is down
   sustained = false // key is up but the sustain pedal holds it
@@ -634,17 +639,31 @@ class Reverb {
 
 // ---------------------------------------------------------------- processor
 
+const SILENCE = 1e-5
+const SLEEP_AFTER = SR * 2.5
+
+/** Engine-side state of one part: its own effects chain and mix bus. */
+class PartState {
+  shape = ''
+  bL = new Float32Array(128)
+  bR = new Float32Array(128)
+  chorus = new Chorus()
+  delay = new Delay()
+  reverb = new Reverb()
+  asleep = true // no voices and the effect tails have died away
+  quiet = 0 // samples of continuous silence
+
+  constructor(public part: Part) {}
+}
+
 class VirtSynProcessor extends AudioWorkletProcessor {
-  private patch: Patch | null = null
-  private shape = ''
+  private perf: Performance | null = null
+  private parts: PartState[] = []
   private voices: Voice[] = []
   private clock = 0
   private sustain = false
   private mL = new Float32Array(128)
   private mR = new Float32Array(128)
-  private chorus = new Chorus()
-  private delay = new Delay()
-  private reverb = new Reverb()
 
   constructor() {
     super()
@@ -654,15 +673,15 @@ class VirtSynProcessor extends AudioWorkletProcessor {
 
   private handle(m: EngineMsg) {
     switch (m.type) {
-      case 'patch':
-        this.setPatch(m.patch)
+      case 'perf':
+        this.setPerf(m.perf)
         break
       case 'noteOn':
         this.noteOn(m.note, m.vel)
         break
       case 'noteOff':
         for (const v of this.voices) {
-          if (v.active && v.held && v.note === m.note) {
+          if (v.active && v.held && v.key === m.note) {
             if (this.sustain) {
               v.held = false
               v.sustained = true
@@ -686,44 +705,68 @@ class VirtSynProcessor extends AudioWorkletProcessor {
       case 'sample':
         samples.set(m.id, { l: m.channels[0], r: m.channels[1] ?? m.channels[0], sr: m.sr, root: m.root })
         break
+      case 'sampleRoot': {
+        const smp = samples.get(m.id)
+        if (smp) smp.root = m.root
+        break
+      }
+      case 'sampleDrop':
+        samples.delete(m.id)
+        break
     }
   }
 
-  private setPatch(patch: Patch) {
-    const shape = patch.layers.map((l) => l.id + l.type).join('|')
-    if (shape !== this.shape) {
-      // Layers were added, removed or changed type: sounding voices no longer match.
-      for (const v of this.voices) v.active = false
-      this.shape = shape
-    } else {
-      for (const v of this.voices) {
-        if (v.active) for (let i = 0; i < v.layers.length; i++) v.layers[i].p = patch.layers[i]
+  private setPerf(perf: Performance) {
+    const old = new Map(this.parts.map((ps) => [ps.part.id, ps]))
+    this.parts = perf.parts.map((part) => {
+      const ps = old.get(part.id) ?? new PartState(part)
+      old.delete(part.id)
+      const shape = part.patch.layers.map((l) => l.id + l.type).join('|')
+      if (shape !== ps.shape || !part.enabled) {
+        // Layers were added, removed or changed type (or the part was switched off):
+        // its sounding voices no longer match.
+        for (const v of this.voices) if (v.part === ps) v.active = false
+        ps.shape = shape
+      } else {
+        for (const v of this.voices) {
+          if (v.active && v.part === ps) for (let i = 0; i < v.layers.length; i++) v.layers[i].p = part.patch.layers[i]
+        }
       }
-    }
-    this.patch = patch
+      ps.part = part
+      return ps
+    })
+    // Parts that were removed take their voices with them.
+    for (const v of this.voices) if (v.part && old.has(v.part.part.id)) v.active = false
+    this.perf = perf
   }
 
-  private noteOn(note: number, vel: number) {
-    const patch = this.patch
-    if (!patch) return
-    let v: Voice | undefined
-    // Retrigger: let any voice already playing this note fade out.
-    for (const o of this.voices) if (o.active && o.note === note && (o.held || o.sustained)) o.release()
-    v = this.voices.find((o) => !o.active)
-    if (!v) {
-      // Steal the oldest released voice, or failing that the oldest voice.
-      for (const o of this.voices) {
-        const better = !v || (!o.held && v.held) || (o.held === v.held && o.age < v.age)
-        if (better) v = o
+  private noteOn(key: number, vel: number) {
+    for (const ps of this.parts) {
+      const part = ps.part
+      if (!part.enabled || key < part.lo || key > part.hi) continue
+      let v: Voice | undefined
+      // Retrigger: let any voice of this part already playing the key fade out.
+      for (const o of this.voices) if (o.active && o.part === ps && o.key === key && (o.held || o.sustained)) o.release()
+      v = this.voices.find((o) => !o.active)
+      if (!v) {
+        // Steal the oldest released voice, or failing that the oldest voice.
+        for (const o of this.voices) {
+          const better = !v || (!o.held && v.held) || (o.held === v.held && o.age < v.age)
+          if (better) v = o
+        }
       }
+      if (!v) return
+      const note = clamp(key + part.transpose, 0, 127)
+      v.key = key
+      v.part = ps
+      v.active = true
+      v.held = true
+      v.sustained = false
+      v.age = this.clock++
+      v.layers = part.patch.layers.map((l) => makeLayerVoice(l, note, vel))
+      ps.asleep = false
+      ps.quiet = 0
     }
-    if (!v) return
-    v.note = note
-    v.active = true
-    v.held = true
-    v.sustained = false
-    v.age = this.clock++
-    v.layers = patch.layers.map((l) => makeLayerVoice(l, note, vel))
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
@@ -742,23 +785,58 @@ class VirtSynProcessor extends AudioWorkletProcessor {
     mL.fill(0, 0, n)
     mR.fill(0, 0, n)
 
-    const patch = this.patch
-    if (!patch) return true
+    const perf = this.perf
+    if (!perf) return true
 
-    for (const v of this.voices) {
-      if (!v.active) continue
-      let alive = false
-      for (const lv of v.layers) {
-        if (lv.p.enabled && lv.render(mL, mR, n)) alive = true
+    for (const ps of this.parts) {
+      const part = ps.part
+      if (!part.enabled || ps.asleep) continue
+      if (ps.bL.length < n) {
+        ps.bL = new Float32Array(n)
+        ps.bR = new Float32Array(n)
       }
-      if (!alive) v.active = false
+      const bL = ps.bL
+      const bR = ps.bR
+      bL.fill(0, 0, n)
+      bR.fill(0, 0, n)
+
+      let sounding = false
+      for (const v of this.voices) {
+        if (!v.active || v.part !== ps) continue
+        let alive = false
+        for (const lv of v.layers) {
+          if (lv.p.enabled && lv.render(bL, bR, n)) alive = true
+        }
+        if (alive) sounding = true
+        else v.active = false
+      }
+
+      const fx = part.patch.fx
+      ps.chorus.process(bL, bR, n, fx.chorus)
+      ps.delay.process(bL, bR, n, fx.delay)
+      ps.reverb.process(bL, bR, n, fx.reverb)
+
+      // Part level and stereo balance (unity gain on both sides at centre).
+      const g = part.level * part.level * part.patch.master
+      const a = (clamp(part.pan, -1, 1) + 1) * QPI
+      const gl = Math.cos(a) * Math.SQRT2 * g
+      const gr = Math.sin(a) * Math.SQRT2 * g
+      let peak = 0
+      for (let i = 0; i < n; i++) {
+        const l = bL[i]
+        const r = bR[i]
+        const m = Math.abs(l) + Math.abs(r)
+        if (m > peak) peak = m
+        mL[i] += l * gl
+        mR[i] += r * gr
+      }
+      // With no voices left and the effect tails gone, stop running the part until its next note.
+      // The silence has to outlast the longest delay time, or a late echo would be cut off.
+      if (sounding || peak >= SILENCE) ps.quiet = 0
+      else if ((ps.quiet += n) > SLEEP_AFTER) ps.asleep = true
     }
 
-    this.chorus.process(mL, mR, n, patch.fx.chorus)
-    this.delay.process(mL, mR, n, patch.fx.delay)
-    this.reverb.process(mL, mR, n, patch.fx.reverb)
-
-    const g = patch.master * HEADROOM
+    const g = perf.master * HEADROOM
     for (let i = 0; i < n; i++) {
       oL[i] = Math.tanh(mL[i] * g)
       if (oR !== oL) oR[i] = Math.tanh(mR[i] * g)
@@ -767,4 +845,39 @@ class VirtSynProcessor extends AudioWorkletProcessor {
   }
 }
 
+/** Captures the microphone: mixes its input to mono and posts it to the main thread in chunks. */
+class RecorderProcessor extends AudioWorkletProcessor {
+  private buf = new Float32Array(2048)
+  private n = 0
+  private on = true
+
+  constructor() {
+    super()
+    this.port.onmessage = () => {
+      this.on = false
+      this.port.postMessage({ chunk: this.buf.slice(0, this.n), done: true })
+    }
+  }
+
+  process(inputs: Float32Array[][]): boolean {
+    if (!this.on) return false
+    const chs = inputs[0]
+    if (!chs || chs.length === 0) return true
+    const len = chs[0].length
+    for (let i = 0; i < len; i++) {
+      let x = 0
+      for (let c = 0; c < chs.length; c++) x += chs[c][i]
+      this.buf[this.n++] = x / chs.length
+      if (this.n === this.buf.length) {
+        const chunk = this.buf
+        this.port.postMessage({ chunk, done: false }, [chunk.buffer])
+        this.buf = new Float32Array(2048)
+        this.n = 0
+      }
+    }
+    return true
+  }
+}
+
+registerProcessor('virtsyn-rec', RecorderProcessor)
 registerProcessor('virtsyn', VirtSynProcessor)

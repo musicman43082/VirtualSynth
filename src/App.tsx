@@ -1,38 +1,65 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { fmt, Group, Slider, Toggle } from './components/controls'
 import { Keyboard } from './components/Keyboard'
-import { LayerCard, type SampleOption } from './components/LayerCard'
+import { LayerCard } from './components/LayerCard'
+import { PART_COLORS, PerformancePanel } from './components/PerformancePanel'
+import { RecordButton, type Recorded } from './components/RecordButton'
 import { Scope } from './components/Scope'
 import { engine } from './engine/engine'
 import { useMidi } from './midi'
-import { clonePatch, exportBank, exportPatch, importFile, loadUserPatches, normalizePatch, storeUserPatches, upsertPatch } from './engine/library'
-import { CATEGORIES, FACTORY } from './engine/presets'
-import { analogLayer, fmLayer, MAX_LAYERS, sampleLayer, type Fx, type Layer, type LayerType, type Patch } from './engine/types'
+import {
+  clonePatch,
+  clonePerformance,
+  exportBank,
+  exportPatch,
+  importFile,
+  loadUserPatches,
+  loadUserPerformances,
+  normalizePatch,
+  normalizePerformance,
+  singlePerformance,
+  storeUserPatches,
+  storeUserPerformances,
+  upsertPatch,
+  upsertPerformance,
+} from './engine/library'
+import { CATEGORIES, FACTORY, FACTORY_PERFORMANCES } from './engine/presets'
+import { noteName } from './engine/recording'
+import { analogLayer, defaultFx, fmLayer, MAX_LAYERS, newPart, sampleLayer, type Fx, type Layer, type LayerType, type Part, type Patch, type Performance } from './engine/types'
 
-const STORE_KEY = 'virtsyn.patch.v1'
+const PERF_KEY = 'virtsyn.perf.v1'
+const LEGACY_PATCH_KEY = 'virtsyn.patch.v1' // the single patch stored before performances existed
 const BEND_RANGE = 2 // semitones at full pitch-bend travel
 const KEY_NOTES: Record<string, number> = {
   a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16,
 }
 
-function loadPatch(): Patch {
+function loadPerformance(): Performance {
   try {
-    const raw = localStorage.getItem(STORE_KEY)
+    const raw = localStorage.getItem(PERF_KEY)
     if (raw) {
-      const p = normalizePatch(JSON.parse(raw))
+      const p = normalizePerformance(JSON.parse(raw))
       if (p) return p
+    }
+    const legacy = localStorage.getItem(LEGACY_PATCH_KEY)
+    if (legacy) {
+      const p = normalizePatch(JSON.parse(legacy))
+      if (p) return singlePerformance(p)
     }
   } catch {
     // fall through to the default preset
   }
-  return clonePatch(FACTORY[0])
+  return singlePerformance(clonePatch(FACTORY[0]))
 }
 
-const sampleOptions = (): SampleOption[] => [...engine.samples.values()].map((s) => ({ id: s.id, name: s.name }))
-
 export default function App() {
-  const [patch, setPatch] = useState<Patch>(loadPatch)
-  const [samples, setSamples] = useState<SampleOption[]>(sampleOptions)
+  const [perf, setPerf] = useState<Performance>(loadPerformance)
+  const [selected, setSelected] = useState('')
+  const [userPerfs, setUserPerfs] = useState<Performance[]>(loadUserPerformances)
+  const samples = useSyncExternalStore(
+    (fn) => engine.subscribe(fn),
+    () => engine.sampleList,
+  )
   const [active, setActive] = useState<Set<number>>(() => new Set())
   const [octave, setOctave] = useState(2)
   const [notice, setNotice] = useState('')
@@ -43,13 +70,21 @@ export default function App() {
   )
 
   useEffect(() => {
-    engine.setPatch(patch)
+    engine.setPerformance(perf)
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(patch))
+      localStorage.setItem(PERF_KEY, JSON.stringify(perf))
     } catch {
-      // storage unavailable: the patch just won't persist
+      // storage unavailable: the performance just won't persist
     }
-  }, [patch])
+  }, [perf])
+
+  // The part being edited: the patch menu, layer stack and effects all belong to it.
+  const part = perf.parts.find((p) => p.id === selected) ?? perf.parts[0]
+  const partIndex = perf.parts.indexOf(part)
+  const partId = part.id
+  const patch = part.patch
+  const setPatch = (u: Patch | ((p: Patch) => Patch)) =>
+    setPerf((pf) => ({ ...pf, parts: pf.parts.map((p) => (p.id === partId ? { ...p, patch: typeof u === 'function' ? u(p.patch) : u } : p)) }))
 
   const noteOn = useCallback((note: number, vel: number) => {
     engine.start()
@@ -156,7 +191,6 @@ export default function App() {
   const upload = async (layerId: string, file: File) => {
     try {
       const s = await engine.loadFile(file)
-      setSamples(sampleOptions())
       setLayer(layerId, { sampleId: s.id, loop: false, loopStart: 0, loopEnd: 1, start: 0 })
       setNotice('')
     } catch {
@@ -211,6 +245,100 @@ export default function App() {
     )
   }
 
+  // A microphone take becomes a one-layer sample patch, kept in the user's patches.
+  const recordedPatch = (r: Recorded) => {
+    const p: Patch = {
+      name: r.sample.name,
+      category: 'User',
+      master: 0.8,
+      layers: [sampleLayer({ sampleId: r.sample.id, loop: false, velSens: 0.6, amp: { a: 0.003, d: 0.3, s: 1, r: 0.25 } })],
+      fx: { ...defaultFx(), reverb: { mix: 0.15, size: 0.5, damp: 0.4 } },
+    }
+    engine.panic()
+    setActive(new Set())
+    setPatch(p)
+    const tuning = r.pitch ? `It was tuned from its detected pitch (${r.pitch}), so it plays in tune across the keys.` : 'No clear pitch was found, so middle C plays it as recorded.'
+    commitLibrary(upsertPatch(userPatches, p), `Recorded ${fmt.time(r.seconds)} and saved it as the patch “${p.name}”. ${tuning}`)
+  }
+
+  // ---- performances ----
+  const allPerfs = [...userPerfs, ...FACTORY_PERFORMANCES]
+  const perfIndex = (() => {
+    const u = userPerfs.findIndex((p) => p.name === perf.name)
+    if (u >= 0 && perf.category === 'User') return u
+    const f = FACTORY_PERFORMANCES.findIndex((p) => p.name === perf.name)
+    return f >= 0 && perf.category === 'Factory' ? userPerfs.length + f : -1
+  })()
+
+  const loadPerfAt = (i: number) => {
+    const p = allPerfs[i]
+    if (!p) return
+    engine.panic()
+    setActive(new Set())
+    const next = clonePerformance(p)
+    setPerf(next)
+    setSelected(next.parts[0].id)
+    setNotice('')
+  }
+
+  const commitPerfs = (list: Performance[], message: string) => {
+    setUserPerfs(list)
+    setNotice(storeUserPerformances(list) ? message : 'The browser refused to store the performance (storage full or disabled).')
+  }
+
+  const savePerf = () => {
+    const name = perf.name.trim()
+    if (!name) {
+      setNotice('Give the performance a name before saving.')
+      return
+    }
+    const existed = userPerfs.some((p) => p.name === name)
+    const named = { ...perf, name, category: 'User' }
+    setPerf(named)
+    commitPerfs(upsertPerformance(userPerfs, named), existed ? `Updated the performance “${name}”.` : `Saved the performance “${name}”.`)
+  }
+
+  const deletePerf = () => {
+    const p = userPerfs[perfIndex]
+    if (!p || !window.confirm(`Delete your performance “${p.name}”? This can't be undone.`)) return
+    commitPerfs(
+      userPerfs.filter((x) => x.name !== p.name),
+      `Deleted the performance “${p.name}”.`,
+    )
+  }
+
+  const setPart = (id: string, p: Partial<Part>) => setPerf((pf) => ({ ...pf, parts: pf.parts.map((x) => (x.id === id ? { ...x, ...p } : x)) }))
+
+  // A new part starts as a copy of the one being edited; the patch menu then swaps in something else.
+  const addPart = () => {
+    const added = newPart(clonePatch(patch))
+    setPerf((pf) => ({ ...pf, parts: [...pf.parts, added] }))
+    setSelected(added.id)
+    setNotice(`Part ${perf.parts.length + 1} added and selected. Pick its patch from the patch menu.`)
+  }
+
+  const removePart = (id: string) => setPerf((pf) => (pf.parts.length > 1 ? { ...pf, parts: pf.parts.filter((p) => p.id !== id) } : pf))
+
+  // Split the keyboard between the first two parts (adding the second if there is only one).
+  const split = (note: number) => {
+    const added = perf.parts.length < 2 ? newPart(clonePatch(patch)) : null
+    setPerf((pf) => ({
+      ...pf,
+      parts: [...pf.parts, ...(added ? [added] : [])].map((p, i) => (i === 0 ? { ...p, lo: 0, hi: note - 1 } : i === 1 ? { ...p, lo: note, hi: 127 } : p)),
+    }))
+    if (added) setSelected(added.id)
+    setNotice(
+      `Split at ${noteName(note)}: part 1 plays below it, part 2 from ${noteName(note)} up.${added ? ' Part 2 is new and selected. Pick its patch from the patch menu.' : ''}`,
+    )
+  }
+
+  const zones = perf.parts.length > 1 ? perf.parts.map((p, i) => ({ p, i })).filter(({ p }) => p.enabled).map(({ p, i }) => ({
+    lo: p.lo,
+    hi: p.hi,
+    color: PART_COLORS[i % PART_COLORS.length],
+    label: `Part ${i + 1} (${p.patch.name}): ${noteName(p.lo)} to ${noteName(p.hi)}`,
+  })) : []
+
   const importPatches = async (files: FileList) => {
     let list = userPatches
     let first: Patch | null = null
@@ -261,7 +389,7 @@ export default function App() {
           <p>Stacked stereo synthesizer</p>
         </div>
 
-        <div className="library" role="group" aria-label="Patch library">
+        <div className="library" role="group" aria-label={perf.parts.length > 1 ? `Patch library for part ${partIndex + 1}` : 'Patch library'}>
           <div className="library-row">
             <button type="button" onClick={() => loadPatchAt(currentIndex - 1)} aria-label="Previous patch">
               ◀
@@ -334,7 +462,7 @@ export default function App() {
         </div>
 
         <div className="master">
-          <Slider label="Master" value={patch.master} min={0} max={1} onChange={(master) => setPatch((pt) => ({ ...pt, master }))} />
+          <Slider label="Master" value={perf.master} min={0} max={1} onChange={(master) => setPerf((pf) => ({ ...pf, master }))} />
         </div>
 
         <Scope />
@@ -368,6 +496,29 @@ export default function App() {
               {notice}
             </p>
           )}
+          <PerformancePanel
+            perf={perf}
+            selected={partId}
+            user={userPerfs}
+            factory={FACTORY_PERFORMANCES}
+            currentIndex={perfIndex}
+            onLoad={loadPerfAt}
+            onName={(name) => setPerf((pf) => ({ ...pf, name }))}
+            onSave={savePerf}
+            onDelete={deletePerf}
+            onSelect={setSelected}
+            onPart={setPart}
+            onAdd={addPart}
+            onRemove={removePart}
+            onSplit={split}
+            onLayerAll={() => setPerf((pf) => ({ ...pf, parts: pf.parts.map((p) => ({ ...p, lo: 0, hi: 127 })) }))}
+          />
+          {perf.parts.length > 1 && (
+            <h2 className="editing" style={{ '--part': PART_COLORS[partIndex % PART_COLORS.length] } as React.CSSProperties}>
+              Part {partIndex + 1} · {patch.name || 'Untitled'}
+              <span className="hint">The patch menu, layers and effects edit this part.</span>
+            </h2>
+          )}
           {patch.layers.map((layer, i) => (
             <LayerCard
               key={layer.id}
@@ -377,6 +528,7 @@ export default function App() {
               onChange={(p) => setLayer(layer.id, p)}
               onRemove={() => setPatch((pt) => ({ ...pt, layers: pt.layers.filter((l) => l.id !== layer.id) }))}
               onUpload={(f) => upload(layer.id, f)}
+              onNotice={setNotice}
             />
           ))}
           {patch.layers.length === 0 && <p className="empty">The stack is empty. Add a layer to make sound.</p>}
@@ -392,11 +544,14 @@ export default function App() {
               Sample
             </button>
             {full && <span className="hint">Maximum of {MAX_LAYERS} layers</span>}
+            <span className="add-sep">or</span>
+            <RecordButton label="Record mic → new sample patch" onRecorded={recordedPatch} onError={setNotice} />
           </div>
         </section>
 
         <aside className="fx" aria-label="Stereo effects">
-          <h2>Stereo effects</h2>
+          <h2>{perf.parts.length > 1 ? `Part ${partIndex + 1} effects` : 'Stereo effects'}</h2>
+          <Slider label="Patch volume" value={patch.master} min={0} max={1} onChange={(master) => setPatch((pt) => ({ ...pt, master }))} />
           <Group title="Chorus">
             <Slider label="Mix" value={fx.chorus.mix} min={0} max={1} onChange={(mix) => setFx('chorus', { mix })} />
             <Slider label="Rate" value={fx.chorus.rate} min={0.05} max={6} exp format={fmt.hz} onChange={(rate) => setFx('chorus', { rate })} />
@@ -480,7 +635,7 @@ export default function App() {
             <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd>). <kbd>Z</kbd>/<kbd>X</kbd> shift octave.
           </span>
         </div>
-        <Keyboard octave={octave} active={active} onNoteOn={noteOn} onNoteOff={noteOff} />
+        <Keyboard octave={octave} active={active} onNoteOn={noteOn} onNoteOff={noteOff} zones={zones} />
       </footer>
     </div>
   )

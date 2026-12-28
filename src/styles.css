@@ -348,7 +348,8 @@ main {
   border-radius: 0 6px 6px 0;
 }
 .segmented button[aria-pressed='true'],
-.algos button[aria-pressed='true'] {
+.algos button[aria-pressed='true'],
+.sample-pick button[aria-pressed='true'] {
   background: var(--accent-dim);
   border-color: var(--accent);
   color: var(--accent);
@@ -444,6 +445,41 @@ main {
   height: 84px;
   background: var(--bg);
   border-radius: 6px;
+}
+.waveform canvas.selecting {
+  cursor: crosshair;
+  touch-action: none;
+}
+.sample-edit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.sample-edit .hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sample-edit .sample-params {
+  align-self: stretch;
+  align-items: end;
+}
+.sample-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sample-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sample-name input {
+  width: 100%;
 }
 .waveform-info {
   position: absolute;
@@ -570,4 +606,186 @@ main {
 }
 .key.down {
   background: var(--scope);
+}
+
+/* ---------- performance ---------- */
+
+.perf {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.perf-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.perf-head h2 {
+  margin: 0 6px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.perf-head > select {
+  width: 200px;
+}
+.perf-head input[type='text'] {
+  width: 180px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.perf-split {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.part {
+  --accent: var(--part);
+  --accent-dim: color-mix(in srgb, var(--part) 16%, transparent);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--part);
+  border-radius: 8px;
+  padding: 8px 10px 10px;
+  min-width: 0;
+}
+.part.selected {
+  border-color: var(--part);
+}
+.part.off .part-body {
+  opacity: 0.45;
+}
+.part-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.part-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  background: transparent;
+  padding: 4px 8px;
+}
+.part-pick[aria-pressed='true'] {
+  border-color: var(--part);
+  background: var(--bg);
+}
+.part-num {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--part);
+}
+.part-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.part-head .ghost {
+  padding: 3px 7px;
+}
+.part-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.part-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 90px;
+  background: transparent;
+  border-style: dashed;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.part-add span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.editing {
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--part);
+  font-size: 14px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.editing .hint {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* ---------- recording ---------- */
+
+.add-sep {
+  margin-left: 6px;
+}
+.record {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.record > span:first-child {
+  color: var(--hot);
+}
+.record.live {
+  border-color: var(--hot);
+}
+.record-meter {
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.record-meter span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--hot);
+}
+
+/* ---------- key zones ---------- */
+
+.zones {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.zone-row {
+  position: relative;
+  height: 5px;
+}
+.zone {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 3px;
 }

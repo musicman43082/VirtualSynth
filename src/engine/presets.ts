@@ -4,7 +4,7 @@
 //   E(a, d, s, r)     envelope              L(rate, pitch¢, filter, pan)  LFO
 //   X([chorus], [delay], [reverb])  effects: [mix, rate, depth], [mix, time, feedback], [mix, size, damp]
 
-import { analogLayer, FM_OPS, fmLayer, sampleLayer, type AnalogLayer, type FMLayer, type FMOp, type Fx, type Layer, type Patch, type SampleLayer } from './types'
+import { analogLayer, FM_OPS, fmLayer, newPart, sampleLayer, type AnalogLayer, type FMLayer, type FMOp, type Fx, type Layer, type Part, type Patch, type Performance, type SampleLayer } from './types'
 
 const SAW = 0, PUL = 1, TRI = 2, SIN = 3
 const BP = 1
@@ -33,6 +33,10 @@ const EP = [O(1, 0.9, 0.002, 1.8, 0, 0.3), O(14, 0.4, 0.002, 0.1, 0, 0.2), O(1, 
 const TINE = [O(1, 0.9, 0.002, 2.2, 0, 0.35), O(14, 0.5, 0.002, 0.07, 0, 0.1), O(1, 0.85, 0.002, 2.8, 0, 0.35), O(1, 0.35, 0.002, 1.5, 0, 0.3), O(1, 0.7, 0.002, 2.4, 0, 0.35), O(7, 0.3, 0.002, 0.15, 0, 0.15)]
 const BRASS = [O(1, 0.9, 0.03, 0.3, 0.9, 0.2), O(1, 0.62, 0.07, 0.5, 0.6, 0.2), O(1, 0.85, 0.03, 0.3, 0.9, 0.2), O(1, 0.55, 0.08, 0.5, 0.55, 0.2), O(2, 0.35, 0.05, 0.3, 0.3, 0.2), O(1, 0.4, 0.05, 0.3, 0.5, 0.2)]
 const GLOCK = [O(1, 0.85, 0.002, 1.2, 0, 1), O(7, 0.45, 0.002, 0.3, 0, 0.3), O(2.76, 0.5, 0.002, 0.5, 0, 0.5), O(5.4, 0.3, 0.002, 0.2, 0, 0.2)]
+// Late-80s wavetable-hybrid keys: three two-operator stacks (algorithm 4).
+// DPNO is the piano body with a hard digital hammer; DBELL is the inharmonic bell that sits on top of it.
+const DPNO = [O(1, 0.9, 0.002, 3.2, 0, 0.3), O(1, 0.5, 0.002, 0.9, 0, 0.25), O(1, 0.8, 0.002, 2.6, 0, 0.3), O(3, 0.42, 0.002, 0.35, 0, 0.2), O(2, 0.45, 0.002, 1.4, 0, 0.3), O(9, 0.35, 0.002, 0.06, 0, 0.1)]
+const DBELL = [O(1, 0.8, 0.002, 2.8, 0, 1.6), O(3.5, 0.5, 0.002, 1.2, 0, 1), O(4, 0.5, 0.002, 1.8, 0, 1.4), O(7.07, 0.4, 0.002, 0.5, 0, 0.5), O(1, 0.6, 0.002, 2.2, 0, 1.4), O(11, 0.3, 0.002, 0.09, 0, 0.1)]
 const organ = (levels: number[], ratios = [0.5, 1, 1.5, 2, 3, 4], a = 0.005, r = 0.06) => ratios.map((ratio, i) => O(ratio, levels[i] ?? 0, a, 0.1, 1, r))
 
 export const FACTORY: Patch[] = [
@@ -225,6 +229,55 @@ export const FACTORY: Patch[] = [
   P('Bell', 'Steel Drum', [F(1, [O(1, 0.9, 0.002, 0.9, 0, 0.4), O(2, 0.55, 0.002, 0.4, 0, 0.3), O(2, 0.6, 0.002, 0.6, 0, 0.4), O(4.02, 0.4, 0.002, 0.3, 0, 0.3)], { detune: 4, feedback: 0, amp: E(0.002, 0.3, 1, 0.6) })], X([0.15, 0.5, 0.4], [0, 0.4, 0.3], [0.3, 0.65, 0.4])),
   P('Bell', 'Celesta', [F(3, [O(1, 0.9, 0.002, 1.5, 0, 0.8), O(4, 0.35, 0.002, 0.3, 0, 0.3), O(2, 0.5, 0.002, 0.9, 0, 0.6), O(8, 0.25, 0.002, 0.15, 0, 0.15)], { transpose: 12, detune: 2, feedback: 0, amp: E(0.002, 0.3, 1, 1) })], X([0, 0.6, 0.5], [0.1, 0.4, 0.3], [0.35, 0.7, 0.3])),
 
+  // ------------------------------------------------------------ 80s digital
+  // Wavetable-hybrid pianos and piano/bell stacks: a gritty digital wave through an analog
+  // low-pass that closes as the note decays, a hard FM hammer, and a bell an octave up.
+  P('80s Digital', 'Wavetable Grand', [
+    A({ wave: PUL, pw: 0.28, unison: 2, detune: 7, spread: 0.5, level: 0.6, cutoff: 420, res: 0.12, envAmt: 0.5, keyTrack: 0.7, velSens: 0.7, fenv: E(0.002, 1.1, 0.12, 0.3), amp: E(0.002, 3.5, 0, 0.3) }),
+    F(3, DPNO, { level: 0.75, detune: 4, feedback: 0.05, velSens: 0.8, amp: E(0.002, 0.3, 1, 0.3) }),
+    S('8bit', { level: 0.35, cutoff: 2600, velSens: 0.6, amp: E(0.002, 1.2, 0, 0.25) }),
+  ], X([0.2, 0.5, 0.4], [0, 0.4, 0.3], [0.22, 0.6, 0.4])),
+  P('80s Digital', 'Piano Bell', [
+    F(3, DPNO, { level: 0.8, detune: 4, feedback: 0.05, velSens: 0.8, amp: E(0.002, 0.3, 1, 0.3) }),
+    A({ unison: 2, detune: 8, spread: 0.6, level: 0.5, cutoff: 380, res: 0.1, envAmt: 0.45, keyTrack: 0.7, velSens: 0.6, fenv: E(0.002, 0.9, 0.1, 0.3), amp: E(0.002, 3, 0, 0.3) }),
+    F(3, DBELL, { transpose: 12, level: 0.5, detune: 6, spread: 1, feedback: 0, velSens: 0.7, amp: E(0.002, 0.3, 1, 1.4) }),
+    S('bell', { transpose: 12, level: 0.3, width: 1.4, velSens: 0.7, amp: E(0.002, 0.3, 1, 1.2) }),
+  ], X([0.25, 0.5, 0.5], [0.08, 0.4, 0.3], [0.3, 0.7, 0.35])),
+  P('80s Digital', 'Crystal Grand', [
+    F(3, DPNO, { level: 0.75, detune: 5, feedback: 0.12, velSens: 0.8, amp: E(0.002, 0.3, 1, 0.35) }),
+    F(3, DBELL, { transpose: 12, level: 0.6, detune: 8, spread: 1, feedback: 0, velSens: 0.8, amp: E(0.002, 0.3, 1, 1.6) }),
+    S('glass', { transpose: 12, level: 0.3, cutoff: 7000, width: 1.5, velSens: 0.4, amp: E(0.002, 1.6, 0, 0.8) }),
+    S('pluck', { transpose: 12, level: 0.35, width: 1.2, cutoff: 6000, velSens: 0.7, amp: E(0.002, 0.3, 1, 0.4) }),
+  ], X([0.3, 0.45, 0.5], [0.1, 0.38, 0.3], [0.32, 0.75, 0.3])),
+  P('80s Digital', 'Lo-Fi Wave Piano', [
+    S('8bit', { level: 0.72, pan: -0.35, fine: -5, cutoff: 3200, res: 0.15, velSens: 0.7, amp: E(0.002, 2.2, 0, 0.25) }),
+    S('8bit', { level: 0.72, pan: 0.35, fine: 5, cutoff: 3200, res: 0.15, velSens: 0.7, amp: E(0.002, 2.2, 0, 0.25) }),
+    A({ wave: TRI, unison: 1, spread: 0, level: 0.75, cutoff: 900, res: 0, envAmt: 0.25, keyTrack: 0.6, velSens: 0.6, fenv: E(0.002, 0.8, 0, 0.3), amp: E(0.002, 3.2, 0, 0.3) }),
+    F(1, [O(1, 0.7, 0.002, 0.5, 0, 0.2), O(9, 0.45, 0.002, 0.05, 0, 0.1)], { level: 0.65, detune: 0, feedback: 0, velSens: 0.9, amp: E(0.002, 0.3, 1, 0.2) }),
+  ], X([0.25, 0.6, 0.45], [0, 0.4, 0.3], [0.2, 0.55, 0.45])),
+  P('80s Digital', 'Bell Tine', [
+    F(3, TINE, { level: 0.8, detune: 4, feedback: 0.08, velSens: 0.8 }),
+    F(3, DBELL, { transpose: 12, level: 0.45, detune: 7, spread: 1, feedback: 0, velSens: 0.8, amp: E(0.002, 0.3, 1, 1.4) }),
+    A({ wave: PUL, pw: 0.35, unison: 2, detune: 9, spread: 0.7, level: 0.4, cutoff: 500, res: 0.15, envAmt: 0.35, keyTrack: 0.6, fenv: E(0.002, 0.7, 0.1, 0.3), amp: E(0.002, 2.4, 0, 0.3) }),
+  ], X([0.35, 0.5, 0.55], [0.1, 0.4, 0.3], [0.28, 0.7, 0.35])),
+  P('80s Digital', 'Ballad Bell Keys', [
+    F(3, DPNO, { level: 0.75, detune: 5, feedback: 0.05, velSens: 0.8, amp: E(0.002, 0.3, 1, 0.4) }),
+    F(3, DBELL, { transpose: 12, level: 0.45, detune: 7, spread: 1, feedback: 0, velSens: 0.7, amp: E(0.002, 0.3, 1, 1.6) }),
+    A({ unison: 5, detune: 15, level: 0.4, cutoff: 700, res: 0.1, envAmt: 0.2, amp: E(0.7, 1, 0.8, 1.4), fenv: E(1, 1.5, 0.5, 1.4) }),
+    S('choir', { level: 0.25, width: 1.3, amp: E(0.9, 1, 1, 1.6) }),
+  ], X([0.35, 0.4, 0.6], [0.12, 0.45, 0.35], [0.38, 0.8, 0.35])),
+  P('80s Digital', 'Glass Hammer', [
+    F(3, DBELL, { level: 0.88, detune: 6, spread: 0.9, feedback: 0, velSens: 0.8, amp: E(0.002, 0.3, 1, 1.2) }),
+    S('bell', { level: 0.52, width: 1.5, velSens: 0.7, amp: E(0.002, 0.3, 1, 1.2) }),
+    A({ wave: PUL, pw: 0.22, unison: 1, spread: 0, level: 0.52, cutoff: 600, res: 0.3, envAmt: 0.5, keyTrack: 0.8, velSens: 0.7, fenv: E(0.002, 0.3, 0, 0.2), amp: E(0.002, 1.2, 0, 0.25) }),
+  ], X([0.2, 0.5, 0.5], [0.25, 0.36, 0.4], [0.35, 0.8, 0.3])),
+  P('80s Digital', 'Pedal Shimmer', [
+    F(3, DPNO, { level: 0.7, detune: 5, feedback: 0.05, velSens: 0.8, amp: E(0.002, 0.3, 1, 1.2) }),
+    S('bell', { transpose: 12, level: 0.4, width: 1.5, velSens: 0.7, amp: E(0.002, 0.3, 1, 2) }),
+    S('glass', { transpose: 12, level: 0.35, cutoff: 6000, width: 1.5, velSens: 0.3, amp: E(1.2, 1, 0.8, 2.5), lfo: L(0.25, 0, 0.15, 0.5) }),
+    F(3, DBELL, { transpose: 12, level: 0.4, detune: 9, spread: 1, feedback: 0, velSens: 0.7, amp: E(0.002, 0.3, 1, 2) }),
+  ], X([0.3, 0.35, 0.6], [0.2, 0.5, 0.45], [0.48, 0.9, 0.3])),
+
   // ------------------------------------------------------------ pluck
   P('Pluck', 'Trance Pluck', [A({ unison: 7, detune: 22, spread: 1, cutoff: 500, res: 0.3, envAmt: 0.6, fenv: E(0.002, 0.25, 0, 0.25), amp: E(0.002, 0.4, 0, 0.3) })], X([0, 0.6, 0.5], [0.3, 0.3, 0.45], [0.3, 0.7, 0.35])),
   P('Pluck', 'Koto', [
@@ -325,3 +378,23 @@ export const FACTORY: Patch[] = [
 ]
 
 export const CATEGORIES = [...new Set(FACTORY.map((p) => p.category ?? 'Other'))]
+
+// ---------------------------------------------------------------- performances
+// A performance groups factory patches into parts. Parts whose key zones overlap are
+// layered; a split is two parts whose zones meet at the split point.
+
+const C4 = 60
+const part = (name: string, over: Partial<Omit<Part, 'patch'>> = {}): Part => {
+  const patch = FACTORY.find((p) => p.name === name)
+  if (!patch) throw new Error(`no factory patch called ${name}`)
+  return newPart(structuredClone(patch), over)
+}
+const PF = (name: string, parts: Part[]): Performance => ({ name, category: 'Factory', master: 1, parts })
+
+export const FACTORY_PERFORMANCES: Performance[] = [
+  PF('Piano & Strings', [part('Piano Bell', { level: 0.85 }), part('String Ensemble', { level: 0.55 })]),
+  PF('Bass / Piano Split', [part('FM Solid', { hi: C4 - 1 }), part('Wavetable Grand', { lo: C4 })]),
+  PF('Bass / Keys & Pad', [part('Mini Bass', { hi: C4 - 1, level: 0.85 }), part('DX E-Piano', { lo: C4 }), part('Warm Pad', { lo: C4, level: 0.5 })]),
+  PF('Bell Choir Stack', [part('Crystal Grand', { pan: -0.25 }), part('Choir Heaven', { level: 0.55 }), part('Glockenspiel', { level: 0.45, pan: 0.25, transpose: -12 })]),
+  PF('Strings / Lead Split', [part('Analog Strings', { hi: C4 + 4, level: 0.7 }), part('Saw Lead', { lo: C4 + 5 })]),
+]
