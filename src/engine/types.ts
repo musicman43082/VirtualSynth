@@ -88,6 +88,28 @@ export interface Patch {
   fx: Fx
 }
 
+/** One patch inside a performance, with its own mix position and keyboard zone. */
+export interface Part {
+  id: string
+  enabled: boolean
+  level: number // 0..1
+  pan: number // -1 (left) .. 1 (right), a stereo balance applied after the patch's effects
+  transpose: number // semitones
+  lo: number // lowest MIDI note that plays this part
+  hi: number // highest MIDI note that plays this part
+  patch: Patch
+}
+
+/** A group of patches played together: layered where their zones overlap, split where they don't. */
+export interface Performance {
+  name: string
+  category?: string
+  master: number
+  parts: Part[]
+}
+
+export const MAX_PARTS = 4
+
 export const FM_OPS = 6
 
 /**
@@ -218,6 +240,10 @@ export function sampleLayer(over: Partial<SampleLayer> = {}): SampleLayer {
   }
 }
 
+export function newPart(patch: Patch, over: Partial<Omit<Part, 'patch'>> = {}): Part {
+  return { id: newId(), enabled: true, level: 0.8, pan: 0, transpose: 0, lo: 0, hi: 127, ...over, patch }
+}
+
 export const defaultFx = (): Fx => ({
   chorus: { mix: 0, rate: 0.6, depth: 0.5 },
   delay: { mix: 0, time: 0.36, feedback: 0.4, pingPong: true },
@@ -226,7 +252,7 @@ export const defaultFx = (): Fx => ({
 
 // Messages posted to the worklet.
 export type EngineMsg =
-  | { type: 'patch'; patch: Patch }
+  | { type: 'perf'; perf: Performance }
   | { type: 'noteOn'; note: number; vel: number }
   | { type: 'noteOff'; note: number }
   | { type: 'sustain'; on: boolean }
@@ -234,3 +260,5 @@ export type EngineMsg =
   | { type: 'mod'; value: number }
   | { type: 'panic' }
   | { type: 'sample'; id: string; channels: Float32Array[]; sr: number; root: number }
+  | { type: 'sampleRoot'; id: string; root: number }
+  | { type: 'sampleDrop'; id: string }
