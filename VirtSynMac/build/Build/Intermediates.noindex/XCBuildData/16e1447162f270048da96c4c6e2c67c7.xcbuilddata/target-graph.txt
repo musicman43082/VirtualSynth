@@ -1,7 +1,0 @@
-Target dependency graph (3 targets)
-Target 'VirtSyn' in project 'VirtSyn'
-➜ Explicit dependency on target 'VirtSynKit' in project 'VirtSyn'
-➜ Explicit dependency on target 'VirtSynAU' in project 'VirtSyn'
-Target 'VirtSynAU' in project 'VirtSyn'
-➜ Explicit dependency on target 'VirtSynKit' in project 'VirtSyn'
-Target 'VirtSynKit' in project 'VirtSyn' (no dependencies)

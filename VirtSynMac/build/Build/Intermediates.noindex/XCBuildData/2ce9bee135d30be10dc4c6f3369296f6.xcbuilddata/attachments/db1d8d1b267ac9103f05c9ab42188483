@@ -1,3 +1,0 @@
-framework module VirtSynKit {
-  header "VirtSynKit-Swift.h"
-}
