@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { fmt, Group, Slider, Toggle } from './components/controls'
+import { fmt, Group, Segmented, Slider, Toggle } from './components/controls'
 import { Keyboard } from './components/Keyboard'
 import { LayerCard } from './components/LayerCard'
 import { PART_COLORS, PerformancePanel } from './components/PerformancePanel'
@@ -10,25 +10,29 @@ import { useMidi } from './midi'
 import {
   clonePatch,
   clonePerformance,
+  copyMissing,
   exportBank,
   exportPatch,
+  freeName,
   importFile,
   loadUserPatches,
   loadUserPerformances,
   normalizePatch,
   normalizePerformance,
+  resetToFactory,
   singlePerformance,
   storeUserPatches,
   storeUserPerformances,
   upsertPatch,
   upsertPerformance,
 } from './engine/library'
-import { CATEGORIES, FACTORY, FACTORY_PERFORMANCES } from './engine/presets'
+import { FACTORY, FACTORY_GROUPS, FACTORY_PERFORMANCES, userGroups } from './engine/presets'
 import { noteName } from './engine/recording'
-import { analogLayer, defaultFx, fmLayer, MAX_LAYERS, newPart, sampleLayer, type Fx, type Layer, type LayerType, type Part, type Patch, type Performance } from './engine/types'
+import { analogLayer, ARP_BEATS, ARP_MODES, defaultArp, defaultFx, defaultPlay, fmLayer, MAX_LAYERS, newPart, sampleLayer, type ArpMode, type ArpParams, type ArpRate, type Fx, type Layer, type LayerType, type Part, type Patch, type Performance, type PlayParams } from './engine/types'
 
 const PERF_KEY = 'virtsyn.perf.v1'
 const LEGACY_PATCH_KEY = 'virtsyn.patch.v1' // the single patch stored before performances existed
+const ARP_HOLD_KEY = 'virtsyn.arpHold.v1'
 const BEND_RANGE = 2 // semitones at full pitch-bend travel
 const KEY_NOTES: Record<string, number> = {
   a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16,
@@ -52,6 +56,14 @@ function loadPerformance(): Performance {
   return singlePerformance(clonePatch(FACTORY[0]))
 }
 
+function loadArpHold(): boolean {
+  try {
+    return localStorage.getItem(ARP_HOLD_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export default function App() {
   const [perf, setPerf] = useState<Performance>(loadPerformance)
   const [selected, setSelected] = useState('')
@@ -63,6 +75,7 @@ export default function App() {
   const [active, setActive] = useState<Set<number>>(() => new Set())
   const [octave, setOctave] = useState(2)
   const [notice, setNotice] = useState('')
+  const [arpHold, setArpHold] = useState(loadArpHold) // keep the arpeggiator's settings when changing patches
   const [userPatches, setUserPatches] = useState<Patch[]>(loadUserPatches)
   const state = useSyncExternalStore(
     (fn) => engine.subscribe(fn),
@@ -77,6 +90,14 @@ export default function App() {
       // storage unavailable: the performance just won't persist
     }
   }, [perf])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ARP_HOLD_KEY, arpHold ? '1' : '0')
+    } catch {
+      // storage unavailable: the switch just won't be remembered
+    }
+  }, [arpHold])
 
   // The part being edited: the patch menu, layer stack and effects all belong to it.
   const part = perf.parts.find((p) => p.id === selected) ?? perf.parts[0]
@@ -188,6 +209,10 @@ export default function App() {
   const setFx = <K extends keyof Fx>(k: K, p: Partial<Fx[K]>) =>
     setPatch((pt) => ({ ...pt, fx: { ...pt.fx, [k]: { ...pt.fx[k], ...p } } }))
 
+  const setPlay = (p: Partial<PlayParams>) => setPatch((pt) => ({ ...pt, play: { ...pt.play, ...p } }))
+
+  const setArp = (p: Partial<ArpParams>) => setPatch((pt) => ({ ...pt, arp: { ...pt.arp, ...p } }))
+
   const upload = async (layerId: string, file: File) => {
     try {
       const s = await engine.loadFile(file)
@@ -199,23 +224,39 @@ export default function App() {
   }
 
   // ---- patch library ----
-  // Every patch in browsing order: the user's own first, then the factory bank.
+  // Every patch by number (what MIDI program changes use): the user's own first, then the factory bank.
   const all = [...userPatches, ...FACTORY]
   const isUser = (i: number) => i >= 0 && i < userPatches.length
   const currentIndex = (() => {
     const u = userPatches.findIndex((p) => p.name === patch.name)
-    if (u >= 0 && patch.category === 'User') return u
+    if (patch.category === 'User') return u
     const f = FACTORY.findIndex((p) => p.name === patch.name)
     return f >= 0 ? userPatches.length + f : u
   })()
 
+  // A factory patch can be tweaked while playing, but only a copy of it in the User set can be saved.
+  const readOnly = patch.category !== 'User' && currentIndex >= userPatches.length
+
   const loadPatchAt = (i: number) => {
     const p = all[(i + all.length) % all.length]
     if (!p) return
-    engine.panic()
-    setActive(new Set())
-    setPatch(clonePatch(p))
+    // A held arpeggio that is running plays on through the change; anything else stops.
+    if (!(arpHold && patch.arp.on)) {
+      engine.panic()
+      setActive(new Set())
+    }
+    const next = clonePatch(p)
+    setPatch((pt) => (arpHold ? { ...next, arp: pt.arp } : next))
     setNotice('')
+  }
+
+  // ◀ ▶ follow the order of the menu, which groups the factory bank by type.
+  const userMenu = userGroups(userPatches)
+  const menuOrder = [...userMenu.flatMap((g) => g.items), ...FACTORY_GROUPS.flatMap((g) => g.items.map((i) => userPatches.length + i))]
+  const stepPatch = (by: 1 | -1) => {
+    const at = menuOrder.indexOf(currentIndex)
+    const next = at < 0 ? (by > 0 ? 0 : menuOrder.length - 1) : (at + by + menuOrder.length) % menuOrder.length
+    loadPatchAt(menuOrder[next])
   }
 
   const commitLibrary = (list: Patch[], message: string) => {
@@ -223,7 +264,38 @@ export default function App() {
     setNotice(storeUserPatches(list) ? message : 'The browser refused to store the patch library (storage full or disabled).')
   }
 
+  const copyToUser = () => {
+    const copy = { ...patch, name: freeName(userPatches, patch.name.trim() || 'Untitled'), category: 'User' }
+    setPatch(copy)
+    commitLibrary(upsertPatch(userPatches, copy), `Copied to your User set as “${copy.name}”. You can edit and save this one.`)
+  }
+
+  const copyAllToUser = () => {
+    const list = copyMissing(userPatches, FACTORY)
+    const added = list.length - userPatches.length
+    commitLibrary(list, added ? `Copied ${added} factory patches to your User set. Patches you already had weren't changed.` : 'Your User set already has every factory patch.')
+  }
+
+  const resetUser = () => {
+    const names = new Set(FACTORY.map((p) => p.name))
+    const back = userPatches.filter((p) => names.has(p.name)).length
+    const kept = userPatches.length - back
+    const message = `Reset the User set to factory?\n\n${back} User patches with a factory name go back to the original sound, losing your changes. ${FACTORY.length - back} missing factory patches are added. ${kept} patches of your own stay as they are.\n\nThis can't be undone.`
+    if (!window.confirm(message)) return
+    const original = patch.category === 'User' ? FACTORY.find((p) => p.name === patch.name) : undefined
+    if (original) {
+      engine.panic()
+      setActive(new Set())
+      setPatch({ ...clonePatch(original), category: 'User' })
+    }
+    commitLibrary(resetToFactory(userPatches, FACTORY), `The User set is back to factory. ${kept} patches of your own were kept.`)
+  }
+
   const savePatch = () => {
+    if (readOnly) {
+      setNotice('Factory patches are read only. Use “Copy to User” to keep your version.')
+      return
+    }
     const name = patch.name.trim()
     if (!name) {
       setNotice('Give the patch a name before saving.')
@@ -251,6 +323,8 @@ export default function App() {
       name: r.sample.name,
       category: 'User',
       master: 0.8,
+      play: defaultPlay(),
+      arp: defaultArp(),
       layers: [sampleLayer({ sampleId: r.sample.id, loop: false, velSens: 0.6, amp: { a: 0.003, d: 0.3, s: 1, r: 0.25 } })],
       fx: { ...defaultFx(), reverb: { mix: 0.15, size: 0.5, damp: 0.4 } },
     }
@@ -379,7 +453,7 @@ export default function App() {
   })
 
   const full = patch.layers.length >= MAX_LAYERS
-  const { fx } = patch
+  const { fx, play, arp } = patch
 
   return (
     <div className="app">
@@ -391,33 +465,31 @@ export default function App() {
 
         <div className="library" role="group" aria-label={perf.parts.length > 1 ? `Patch library for part ${partIndex + 1}` : 'Patch library'}>
           <div className="library-row">
-            <button type="button" onClick={() => loadPatchAt(currentIndex - 1)} aria-label="Previous patch">
+            <button type="button" onClick={() => stepPatch(-1)} aria-label="Previous patch">
               ◀
             </button>
             <select aria-label="Load patch" value={currentIndex} onChange={(e) => loadPatchAt(Number(e.target.value))}>
               {currentIndex < 0 && <option value={-1}>(unsaved patch)</option>}
-              {userPatches.length > 0 && (
-                <optgroup label="Your patches">
-                  {userPatches.map((p, i) => (
-                    <option key={p.name} value={i}>
-                      {p.name}
+              {userMenu.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.items.map((i) => (
+                    <option key={i} value={i}>
+                      {userPatches[i].name}
                     </option>
                   ))}
                 </optgroup>
-              )}
-              {CATEGORIES.map((cat) => (
-                <optgroup key={cat} label={cat}>
-                  {FACTORY.map((p, i) =>
-                    p.category === cat ? (
-                      <option key={i} value={userPatches.length + i}>
-                        {p.name}
-                      </option>
-                    ) : null,
-                  )}
+              ))}
+              {FACTORY_GROUPS.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.items.map((i) => (
+                    <option key={i} value={userPatches.length + i}>
+                      {FACTORY[i].name}
+                    </option>
+                  ))}
                 </optgroup>
               ))}
             </select>
-            <button type="button" onClick={() => loadPatchAt(currentIndex + 1)} aria-label="Next patch">
+            <button type="button" onClick={() => stepPatch(1)} aria-label="Next patch">
               ▶
             </button>
             <span className="hint">{all.length} patches</span>
@@ -429,12 +501,13 @@ export default function App() {
               placeholder="Patch name"
               maxLength={60}
               value={patch.name}
+              readOnly={readOnly}
               onChange={(e) => setPatch((pt) => ({ ...pt, name: e.target.value }))}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') savePatch()
               }}
             />
-            <button type="button" onClick={savePatch}>
+            <button type="button" onClick={savePatch} disabled={readOnly}>
               Save
             </button>
             <button type="button" onClick={deletePatch} disabled={!isUser(currentIndex)}>
@@ -457,6 +530,18 @@ export default function App() {
             </button>
             <button type="button" onClick={() => exportBank(userPatches)} disabled={userPatches.length === 0} title="Download all of your saved patches as one file">
               Export all
+            </button>
+          </div>
+          <div className="library-row">
+            <span className={readOnly ? 'bank factory' : 'bank'}>{readOnly ? 'Factory · read only' : 'User · editable'}</span>
+            <button type="button" onClick={copyToUser} disabled={!readOnly} title="Put this patch, with any changes you've made, in your User set">
+              Copy to User
+            </button>
+            <button type="button" onClick={copyAllToUser} title="Add every factory patch your User set doesn't have yet">
+              Copy all
+            </button>
+            <button type="button" onClick={resetUser} title="Put the factory patches in your User set back to their original sound">
+              Reset User to factory…
             </button>
           </div>
         </div>
@@ -552,6 +637,58 @@ export default function App() {
         <aside className="fx" aria-label="Stereo effects">
           <h2>{perf.parts.length > 1 ? `Part ${partIndex + 1} effects` : 'Stereo effects'}</h2>
           <Slider label="Patch volume" value={patch.master} min={0} max={1} onChange={(master) => setPatch((pt) => ({ ...pt, master }))} />
+          <Group title="Voice">
+            <Segmented
+              label="Voices"
+              value={play.mono ? 'mono' : 'poly'}
+              options={[
+                { value: 'poly', label: 'Poly' },
+                { value: 'mono', label: 'Mono' },
+              ]}
+              onChange={(v) => setPlay({ mono: v === 'mono' })}
+            />
+            <Segmented
+              label="Glide"
+              value={play.glide}
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: 'portamento', label: 'Porta' },
+                { value: 'glissando', label: 'Gliss' },
+              ]}
+              onChange={(glide) => setPlay({ glide })}
+            />
+            {play.glide !== 'off' && <Slider label="Glide time" value={play.time} min={0.01} max={2} exp format={fmt.time} onChange={(time) => setPlay({ time })} />}
+            {play.mono && <Toggle label="Legato (only overlapping notes glide)" checked={play.legato} onChange={(legato) => setPlay({ legato })} />}
+          </Group>
+          <Group title="Arpeggiator">
+            <Toggle label="On" checked={arp.on} onChange={(on) => setArp({ on })} />
+            <label className="pick">
+              <span>Mode</span>
+              <select value={arp.mode} onChange={(e) => setArp({ mode: e.target.value as ArpMode })}>
+                {ARP_MODES.map(([mode, label]) => (
+                  <option key={mode} value={mode}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pick">
+              <span>Rate</span>
+              <select value={arp.rate} onChange={(e) => setArp({ rate: e.target.value as ArpRate })}>
+                {Object.keys(ARP_BEATS).map((r) => (
+                  <option key={r} value={r}>
+                    {r.replace('T', ' triplet')}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Slider label="Tempo" value={arp.bpm} min={40} max={240} step={1} format={(v) => `${Math.round(v)} BPM`} onChange={(bpm) => setArp({ bpm })} />
+            <Slider label="Octaves" value={arp.octaves} min={1} max={4} step={1} format={fmt.int} onChange={(octaves) => setArp({ octaves })} />
+            <Slider label="Gate" value={arp.gate} min={0.05} max={1} step={0.05} onChange={(gate) => setArp({ gate })} />
+            <Slider label="Swing" value={arp.swing} min={0.5} max={0.75} step={0.01} onChange={(swing) => setArp({ swing })} />
+            <Toggle label="Latch (keep playing after release)" checked={arp.latch} onChange={(latch) => setArp({ latch })} />
+            <Toggle label="Hold (keep when changing patches)" checked={arpHold} onChange={setArpHold} />
+          </Group>
           <Group title="Chorus">
             <Slider label="Mix" value={fx.chorus.mix} min={0} max={1} onChange={(mix) => setFx('chorus', { mix })} />
             <Slider label="Rate" value={fx.chorus.rate} min={0.05} max={6} exp format={fmt.hz} onChange={(rate) => setFx('chorus', { rate })} />

@@ -12863,6 +12863,767 @@
      "damp": 0.4
     }
    }
+  },
+  {
+   "name": "Glide Bass",
+   "category": "Bass",
+   "master": 0.8,
+   "play": {
+    "mono": true,
+    "legato": true,
+    "glide": "portamento",
+    "time": 0.09
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay194",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.003,
+      "d": 0.3,
+      "s": 0.85,
+      "r": 0.1
+     },
+     "lfo": {
+      "rate": 5,
+      "pitch": 0,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 0,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0.5,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 320,
+     "res": 0.3,
+     "envAmt": 0.45,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.002,
+      "d": 0.3,
+      "s": 0.2,
+      "r": 0.15
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0,
+     "rate": 0.6,
+     "depth": 0.5
+    },
+    "delay": {
+     "mix": 0,
+     "time": 0.3,
+     "feedback": 0.3,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.05,
+     "size": 0.4,
+     "damp": 0.5
+    }
+   }
+  },
+  {
+   "name": "Acid Slide",
+   "category": "Bass",
+   "master": 0.8,
+   "play": {
+    "mono": true,
+    "legato": true,
+    "glide": "portamento",
+    "time": 0.06
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay195",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.002,
+      "d": 0.3,
+      "s": 0.75,
+      "r": 0.08
+     },
+     "lfo": {
+      "rate": 5,
+      "pitch": 0,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 0,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 240,
+     "res": 0.82,
+     "envAmt": 0.5,
+     "keyTrack": 0.3,
+     "fenv": {
+      "a": 0.002,
+      "d": 0.25,
+      "s": 0.08,
+      "r": 0.12
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0,
+     "rate": 0.6,
+     "depth": 0.5
+    },
+    "delay": {
+     "mix": 0.18,
+     "time": 0.25,
+     "feedback": 0.35,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.08,
+     "size": 0.4,
+     "damp": 0.5
+    }
+   }
+  },
+  {
+   "name": "808 Slide",
+   "category": "Bass",
+   "master": 0.85,
+   "play": {
+    "mono": true,
+    "legato": true,
+    "glide": "portamento",
+    "time": 0.14
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay196",
+     "enabled": true,
+     "level": 0.95,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.002,
+      "d": 2.2,
+      "s": 0.15,
+      "r": 0.25
+     },
+     "lfo": {
+      "rate": 5,
+      "pitch": 0,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 3,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 1800,
+     "res": 0,
+     "envAmt": 0.1,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.002,
+      "d": 0.06,
+      "s": 0,
+      "r": 0.1
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0,
+     "rate": 0.6,
+     "depth": 0.5
+    },
+    "delay": {
+     "mix": 0,
+     "time": 0.3,
+     "feedback": 0.3,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0,
+     "size": 0.5,
+     "damp": 0.4
+    }
+   }
+  },
+  {
+   "name": "Fretted Gliss Bass",
+   "category": "Bass",
+   "master": 0.8,
+   "play": {
+    "mono": true,
+    "legato": true,
+    "glide": "glissando",
+    "time": 0.22
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay197",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.002,
+      "d": 0.6,
+      "s": 0.7,
+      "r": 0.12
+     },
+     "lfo": {
+      "rate": 5,
+      "pitch": 0,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 1,
+     "pw": 0.35,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0.3,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 380,
+     "res": 0.25,
+     "envAmt": 0.45,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.002,
+      "d": 0.35,
+      "s": 0.15,
+      "r": 0.15
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0,
+     "rate": 0.6,
+     "depth": 0.5
+    },
+    "delay": {
+     "mix": 0,
+     "time": 0.3,
+     "feedback": 0.3,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.08,
+     "size": 0.4,
+     "damp": 0.5
+    }
+   }
+  },
+  {
+   "name": "Porta Lead",
+   "category": "Lead",
+   "master": 0.8,
+   "play": {
+    "mono": true,
+    "legato": false,
+    "glide": "portamento",
+    "time": 0.1
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay198",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.003,
+      "d": 0.3,
+      "s": 0.85,
+      "r": 0.15
+     },
+     "lfo": {
+      "rate": 5.5,
+      "pitch": 5,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 0,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 2,
+     "detune": 9,
+     "spread": 0.2,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 1700,
+     "res": 0.35,
+     "envAmt": 0.4,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.003,
+      "d": 0.4,
+      "s": 0.35,
+      "r": 0.2
+     }
+    },
+    {
+     "id": "Lmydsokay199",
+     "enabled": true,
+     "level": 0.5,
+     "pan": 0,
+     "transpose": -12,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.003,
+      "d": 0.3,
+      "s": 0.85,
+      "r": 0.15
+     },
+     "lfo": {
+      "rate": 5,
+      "pitch": 0,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 1,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 1400,
+     "res": 0.2,
+     "envAmt": 0.3,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.005,
+      "d": 0.4,
+      "s": 0.3,
+      "r": 0.4
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0,
+     "rate": 0.6,
+     "depth": 0.5
+    },
+    "delay": {
+     "mix": 0.2,
+     "time": 0.33,
+     "feedback": 0.35,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.12,
+     "size": 0.5,
+     "damp": 0.4
+    }
+   }
+  },
+  {
+   "name": "West Coast Whine",
+   "category": "Lead",
+   "master": 0.75,
+   "play": {
+    "mono": true,
+    "legato": true,
+    "glide": "portamento",
+    "time": 0.16
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay200",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 12,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.01,
+      "d": 0.2,
+      "s": 0.95,
+      "r": 0.15
+     },
+     "lfo": {
+      "rate": 5.2,
+      "pitch": 7,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 0,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 1500,
+     "res": 0.3,
+     "envAmt": 0,
+     "keyTrack": 0.8,
+     "fenv": {
+      "a": 0.005,
+      "d": 0.4,
+      "s": 0.3,
+      "r": 0.4
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0.1,
+     "rate": 0.5,
+     "depth": 0.4
+    },
+    "delay": {
+     "mix": 0.15,
+     "time": 0.36,
+     "feedback": 0.3,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.2,
+     "size": 0.55,
+     "damp": 0.4
+    }
+   }
+  },
+  {
+   "name": "Theremin",
+   "category": "Lead",
+   "master": 0.8,
+   "play": {
+    "mono": true,
+    "legato": false,
+    "glide": "portamento",
+    "time": 0.32
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay201",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.12,
+      "d": 0.2,
+      "s": 1,
+      "r": 0.35
+     },
+     "lfo": {
+      "rate": 5.8,
+      "pitch": 22,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 3,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0,
+     "noise": 0.01,
+     "filterType": 0,
+     "cutoff": 5000,
+     "res": 0,
+     "envAmt": 0,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.005,
+      "d": 0.4,
+      "s": 0.3,
+      "r": 0.4
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0,
+     "rate": 0.6,
+     "depth": 0.5
+    },
+    "delay": {
+     "mix": 0.12,
+     "time": 0.4,
+     "feedback": 0.3,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.4,
+     "size": 0.75,
+     "damp": 0.35
+    }
+   }
+  },
+  {
+   "name": "Glissando Lead",
+   "category": "Lead",
+   "master": 0.8,
+   "play": {
+    "mono": true,
+    "legato": false,
+    "glide": "glissando",
+    "time": 0.3
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay202",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.003,
+      "d": 0.3,
+      "s": 0.9,
+      "r": 0.15
+     },
+     "lfo": {
+      "rate": 5,
+      "pitch": 0,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 1,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 2,
+     "detune": 7,
+     "spread": 0.3,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 2800,
+     "res": 0.25,
+     "envAmt": 0.2,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.005,
+      "d": 0.4,
+      "s": 0.3,
+      "r": 0.4
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0.15,
+     "rate": 0.5,
+     "depth": 0.4
+    },
+    "delay": {
+     "mix": 0.2,
+     "time": 0.3,
+     "feedback": 0.35,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.18,
+     "size": 0.5,
+     "damp": 0.4
+    }
+   }
+  },
+  {
+   "name": "Arcade Run",
+   "category": "Lead",
+   "master": 0.7,
+   "play": {
+    "mono": true,
+    "legato": false,
+    "glide": "glissando",
+    "time": 0.16
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay203",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 12,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.002,
+      "d": 0.1,
+      "s": 0.85,
+      "r": 0.06
+     },
+     "lfo": {
+      "rate": 5,
+      "pitch": 0,
+      "filter": 0,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 1,
+     "pw": 0.25,
+     "osc": 1,
+     "unison": 1,
+     "detune": 16,
+     "spread": 0,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 9000,
+     "res": 0,
+     "envAmt": 0,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.005,
+      "d": 0.4,
+      "s": 0.3,
+      "r": 0.4
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0,
+     "rate": 0.6,
+     "depth": 0.5
+    },
+    "delay": {
+     "mix": 0.22,
+     "time": 0.18,
+     "feedback": 0.4,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.06,
+     "size": 0.4,
+     "damp": 0.5
+    }
+   }
+  },
+  {
+   "name": "Slow Diver",
+   "category": "FX",
+   "master": 0.8,
+   "play": {
+    "mono": true,
+    "legato": false,
+    "glide": "portamento",
+    "time": 0.9
+   },
+   "layers": [
+    {
+     "id": "Lmydsokay204",
+     "enabled": true,
+     "level": 0.75,
+     "pan": 0,
+     "transpose": 0,
+     "fine": 0,
+     "velSens": 0.5,
+     "amp": {
+      "a": 0.05,
+      "d": 0.5,
+      "s": 0.95,
+      "r": 1.2
+     },
+     "lfo": {
+      "rate": 0.3,
+      "pitch": 0,
+      "filter": 0.15,
+      "pan": 0
+     },
+     "type": "analog",
+     "wave": 0,
+     "pw": 0.5,
+     "osc": 1,
+     "unison": 5,
+     "detune": 22,
+     "spread": 0.9,
+     "sub": 0,
+     "noise": 0,
+     "filterType": 0,
+     "cutoff": 1600,
+     "res": 0.35,
+     "envAmt": 0.2,
+     "keyTrack": 0.5,
+     "fenv": {
+      "a": 0.005,
+      "d": 0.4,
+      "s": 0.3,
+      "r": 0.4
+     }
+    }
+   ],
+   "fx": {
+    "chorus": {
+     "mix": 0.25,
+     "rate": 0.3,
+     "depth": 0.6
+    },
+    "delay": {
+     "mix": 0.3,
+     "time": 0.45,
+     "feedback": 0.5,
+     "pingPong": true
+    },
+    "reverb": {
+     "mix": 0.4,
+     "size": 0.85,
+     "damp": 0.35
+    }
+   }
   }
  ],
  "performances": [

@@ -1,7 +1,7 @@
 // Patch library: validation/migration, the user's saved patches and performances
 // (localStorage), and JSON import/export.
 
-import { analogLayer, defaultFx, FM_ALGOS, FM_OPS, fmLayer, MAX_LAYERS, MAX_PARTS, newId, newPart, sampleLayer, type FMOp, type Layer, type Part, type Patch, type Performance } from './types'
+import { analogLayer, ARP_BEATS, ARP_MODES, defaultArp, defaultFx, defaultPlay, FM_ALGOS, FM_OPS, fmLayer, MAX_LAYERS, MAX_PARTS, newId, newPart, sampleLayer, type ArpParams, type FMOp, type Layer, type Part, type Patch, type Performance, type PlayParams } from './types'
 
 const LIBRARY_KEY = 'virtsyn.library.v1'
 const PERF_LIBRARY_KEY = 'virtsyn.performances.v1'
@@ -41,6 +41,33 @@ function normalizeLayer(raw: unknown): Layer | null {
   return null
 }
 
+/** Patches saved before mono and glide existed have no play settings: they stay polyphonic. */
+function normalizePlay(raw: unknown): PlayParams {
+  const d = defaultPlay()
+  if (!isObj(raw)) return d
+  return {
+    mono: raw.mono === true,
+    legato: raw.legato === true,
+    glide: raw.glide === 'portamento' || raw.glide === 'glissando' ? raw.glide : 'off',
+    time: num(raw.time, 0.01, 2, d.time),
+  }
+}
+
+function normalizeArp(raw: unknown): ArpParams {
+  const d = defaultArp()
+  if (!isObj(raw)) return d
+  return {
+    on: raw.on === true,
+    mode: ARP_MODES.find(([m]) => m === raw.mode)?.[0] ?? d.mode,
+    rate: typeof raw.rate === 'string' && Object.hasOwn(ARP_BEATS, raw.rate) ? (raw.rate as ArpParams['rate']) : d.rate,
+    octaves: Math.round(num(raw.octaves, 1, 4, d.octaves)),
+    bpm: num(raw.bpm, 40, 240, d.bpm),
+    gate: num(raw.gate, 0.05, 1, d.gate),
+    swing: num(raw.swing, 0.5, 0.75, d.swing),
+    latch: raw.latch === true,
+  }
+}
+
 /** Validate an untrusted patch object and fill in anything missing. Returns null if it isn't a patch. */
 export function normalizePatch(raw: unknown): Patch | null {
   if (!isObj(raw) || !Array.isArray(raw.layers)) return null
@@ -51,6 +78,8 @@ export function normalizePatch(raw: unknown): Patch | null {
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 60) : 'Untitled',
     category: typeof raw.category === 'string' ? raw.category : undefined,
     master: typeof raw.master === 'number' ? Math.min(1, Math.max(0, raw.master)) : 0.8,
+    play: normalizePlay(raw.play),
+    arp: normalizeArp(raw.arp),
     layers,
     fx: {
       chorus: { ...d.chorus, ...(fx.chorus as object) },
@@ -92,6 +121,24 @@ export function upsertPatch(list: Patch[], patch: Patch): Patch[] {
   const p = { ...clonePatch(patch), category: 'User' }
   return [...list.filter((x) => x.name !== p.name), p].sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** The name itself, or with a number added if the User set already has it. */
+export function freeName(list: Patch[], name: string): string {
+  const taken = new Set(list.map((p) => p.name))
+  if (!taken.has(name)) return name
+  let n = 2
+  while (taken.has(`${name.slice(0, 56)} ${n}`)) n++
+  return `${name.slice(0, 56)} ${n}`
+}
+
+/** Add every factory patch the User set doesn't have yet. Nothing already there changes. */
+export function copyMissing(list: Patch[], factory: Patch[]): Patch[] {
+  const have = new Set(list.map((p) => p.name))
+  return factory.filter((p) => !have.has(p.name)).reduce(upsertPatch, list)
+}
+
+/** Put every factory patch back to its original in the User set. Patches under other names stay. */
+export const resetToFactory = (list: Patch[], factory: Patch[]): Patch[] => factory.reduce(upsertPatch, list)
 
 // ---------------------------------------------------------------- performances
 

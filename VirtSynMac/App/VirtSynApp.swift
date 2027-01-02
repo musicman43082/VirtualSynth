@@ -42,9 +42,9 @@ struct VirtSynApp: App {
                 Button("All Notes Off") { host.store?.panic() }
                     .keyboardShortcut(".", modifiers: .command)
                 Divider()
-                Button("Previous Patch") { if let s = host.store { s.loadPatchAt(s.currentPatchIndex - 1) } }
+                Button("Previous Patch") { if let s = host.store { s.stepPatch(-1) } }
                     .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                Button("Next Patch") { if let s = host.store { s.loadPatchAt(s.currentPatchIndex + 1) } }
+                Button("Next Patch") { if let s = host.store { s.stepPatch(1) } }
                     .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
             }
         }

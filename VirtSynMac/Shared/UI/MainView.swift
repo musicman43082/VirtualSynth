@@ -45,6 +45,7 @@ public struct VirtSynView: View {
 private struct Header: View {
     @Bindable var store: SynthStore
     @State private var confirmDelete = false
+    @State private var confirmReset = false
 
     var body: some View {
         let idx = store.currentPatchIndex
@@ -57,16 +58,17 @@ private struct Header: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Button("◀") { store.loadPatchAt(idx - 1) }.synthButton().accessibilityLabel("Previous patch")
+                    Button("◀") { store.stepPatch(-1) }.synthButton().accessibilityLabel("Previous patch")
                     SynthMenu(label: "Load patch", current: idx < 0 ? "(unsaved patch)" : all[idx].name, sections: patchSections, onPick: { store.loadPatchAt($0) }, width: 220)
-                    Button("▶") { store.loadPatchAt(idx + 1) }.synthButton().accessibilityLabel("Next patch")
+                    Button("▶") { store.stepPatch(1) }.synthButton().accessibilityLabel("Next patch")
                     Text("\(all.count) patches").foregroundStyle(Theme.muted)
                 }
                 HStack(spacing: 6) {
                     TextField("Patch name", text: Binding(get: { store.patch.name }, set: { store.patch.name = String($0.prefix(60)) }))
                         .synthField(width: 180)
+                        .disabled(store.readOnly)
                         .onSubmit { store.savePatch() }
-                    Button("Save") { store.savePatch() }.synthButton()
+                    Button("Save") { store.savePatch() }.synthButton().disabled(store.readOnly)
                     Button("Delete") { confirmDelete = true }.synthButton().disabled(!store.isUserPatch(idx))
                         .confirmationDialog("Delete your patch “\(store.patch.name)”?", isPresented: $confirmDelete) {
                             Button("Delete", role: .destructive) { store.deleteCurrentPatch() }
@@ -75,6 +77,23 @@ private struct Header: View {
                     Button("Export") { FileCommands.exportPatch(store) }.synthButton()
                     Button("Export all") { FileCommands.exportBank(store) }.synthButton().disabled(store.userPatches.isEmpty)
                         .help("Save all of your saved patches as one file")
+                }
+                HStack(spacing: 6) {
+                    Text(store.readOnly ? "Factory · read only" : "User · editable")
+                        .foregroundStyle(store.readOnly ? Theme.muted : Theme.scope)
+                        .frame(width: 122, alignment: .leading)
+                    Button("Copy to User") { store.copyToUser() }.synthButton().disabled(!store.readOnly)
+                        .help("Put this patch, with any changes you've made, in your User set")
+                    Button("Copy all") { store.copyAllToUser() }.synthButton()
+                        .help("Add every factory patch your User set doesn't have yet")
+                    Button("Reset User to factory…") { confirmReset = true }.synthButton()
+                        .help("Put the factory patches in your User set back to their original sound")
+                        .confirmationDialog("Reset the User set to factory?", isPresented: $confirmReset) {
+                            Button("Reset", role: .destructive) { store.resetUserToFactory() }
+                        } message: {
+                            let c = store.resetCounts
+                            Text("\(c.back) User patches with a factory name go back to the original sound, losing your changes. \(c.added) missing factory patches are added. \(c.kept) patches of your own stay as they are. This can't be undone.")
+                        }
                 }
             }
             .accessibilityElement(children: .contain)
@@ -107,9 +126,9 @@ private struct Header: View {
     private var patchSections: [(title: String?, items: [(Int, String)])] {
         var s: [(title: String?, items: [(Int, String)])] = []
         let u = store.userPatches.count
-        if u > 0 { s.append(("Your patches", store.userPatches.enumerated().map { ($0.offset, $0.element.name) })) }
-        for cat in Factory.categories {
-            s.append((cat, Factory.patches.enumerated().filter { $0.element.category == cat }.map { (u + $0.offset, $0.element.name) }))
+        for g in Factory.userGroups(store.userPatches) { s.append((g.label, g.items.map { ($0, store.userPatches[$0].name) })) }
+        for g in Factory.groups {
+            s.append((g.label, g.items.map { (u + $0, Factory.patches[$0].name) }))
         }
         return s
     }
@@ -182,9 +201,35 @@ private struct EffectsColumn: View {
     var body: some View {
         let multi = store.perf.parts.count > 1
         let fx = Binding(get: { store.patch.fx }, set: { store.patch.fx = $0 })
+        let arp = Binding(get: { store.patch.arp }, set: { store.patch.arp = $0 })
+        let play = Binding(get: { store.patch.play }, set: { store.patch.play = $0 })
         VStack(alignment: .leading, spacing: 10) {
             Text(multi ? "Part \(store.partIndex + 1) effects" : "Stereo effects").font(.system(size: 15, weight: .semibold))
             SynthSlider(label: "Patch volume", value: Binding(get: { store.patch.master }, set: { store.patch.master = $0 }), min: 0, max: 1)
+            SynthGroup(title: "Voice") {
+                Segmented(label: "Voices", value: play.mono, options: [(false, "Poly"), (true, "Mono")])
+                Segmented(label: "Glide", value: play.glide, options: [(.off, "Off"), (.portamento, "Porta"), (.glissando, "Gliss")])
+                if store.patch.play.glide != .off {
+                    SynthSlider(label: "Glide time", value: play.time, min: 0.01, max: 2, exp: true, format: Fmt.time)
+                }
+                if store.patch.play.mono {
+                    CheckToggle(label: "Legato (only overlaps glide)", isOn: play.legato)
+                }
+            }
+            SynthGroup(title: "Arpeggiator") {
+                CheckToggle(label: "On", isOn: arp.on)
+                ArpPicker(label: "Mode", value: arp.mode, options: ArpMode.allCases.map { ($0, $0.label) })
+                ArpPicker(label: "Rate", value: arp.rate, options: ArpRate.allCases.map { ($0, $0.label) })
+                SynthSlider(label: "Tempo", value: arp.bpm, min: 40, max: 240, step: 1, format: { "\(Int($0.rounded())) BPM" })
+                if store.host == .plugin {
+                    Text("Your DAW's tempo is used when it provides one.").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                }
+                SynthSlider(label: "Octaves", int: arp.octaves, min: 1, max: 4)
+                SynthSlider(label: "Gate", value: arp.gate, min: 0.05, max: 1, step: 0.05)
+                SynthSlider(label: "Swing", value: arp.swing, min: 0.5, max: 0.75, step: 0.01)
+                CheckToggle(label: "Latch (play on after release)", isOn: arp.latch)
+                CheckToggle(label: "Hold (keep on patch change)", isOn: $store.arpHold)
+            }
             SynthGroup(title: "Chorus") {
                 SynthSlider(label: "Mix", value: fx.chorus.mix, min: 0, max: 1)
                 SynthSlider(label: "Rate", value: fx.chorus.rate, min: 0.05, max: 6, exp: true, format: Fmt.hz)
@@ -206,6 +251,20 @@ private struct EffectsColumn: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line))
+    }
+}
+
+private struct ArpPicker<Value: Hashable>: View {
+    let label: String
+    @Binding var value: Value
+    let options: [(Value, String)]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(label).font(.system(size: 12)).foregroundStyle(Theme.muted).frame(width: 34, alignment: .leading)
+            SynthMenu(label: "Arpeggiator \(label.lowercased())", current: options.first { $0.0 == value }?.1 ?? "",
+                      sections: [(nil, options)], onPick: { value = $0 }, width: 160)
+        }
     }
 }
 

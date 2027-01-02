@@ -221,6 +221,15 @@ final class LayerVoice {
         if type == 1 { for i in 0..<FM_OPS { envs[i].off() } }
     }
 
+    /// Start the envelopes again from wherever they are, for a new note on a mono voice.
+    func retrigger(_ vel: Double) {
+        self.vel = vel
+        env.on()
+        if type == 0 { fenv.on() }
+        if type == 1 { for i in 0..<FM_OPS { envs[i].on() } }
+        if type == 2 { pos = -1 }
+    }
+
     @inline(__always)
     private func lfo(_ p: UnsafePointer<LayerParams>, _ n: Int, _ k: Kernel) -> Double {
         let v = sin(lfoPh)
@@ -503,9 +512,31 @@ final class Voice {
     var active = false
     var held = false // key is down
     var sustained = false // key is up but the sustain pedal holds it
+    var arp = false // played by the arpeggiator, so the keys and pedal don't end it
     var age = 0
     var layerCount = 0
     let layers: [LayerVoice] = (0..<MAX_LAYERS).map { _ in LayerVoice() }
+    var pitch = 60.0 // where the glide is now, as a note number
+    private var from = 60.0, to = 60.0
+    private var travel = 1.0 // 0..1 along the glide
+
+    /// Head for a note, starting from another pitch (the same one for no glide).
+    func moveTo(_ note: Double, from start: Double) {
+        from = start
+        to = note
+        pitch = start
+        travel = start == note ? 1 : 0
+    }
+
+    /// Set the layers' note for the next n samples.
+    @inline(__always)
+    func glide(_ n: Int, mode: Int, time: Double, sr: Double) {
+        if mode == 0 { travel = 1 }
+        pitch = from + (to - from) * travel
+        let note = mode == 2 ? pitch.rounded() : pitch
+        for i in 0..<layerCount { layers[i].note = note }
+        if travel < 1 { travel = min(1, travel + Double(n) / (max(0.001, time) * sr)) }
+    }
 
     func release() {
         held = false
@@ -725,6 +756,205 @@ final class Reverb {
     }
 }
 
+// ---------------------------------------------------------------- arpeggiator
+
+/// The arpeggiator's sequencer (the web app's arp.ts): which notes to play and when, one per part.
+final class Arp {
+    struct Key {
+        var key = 0
+        var vel = 0.0
+        var down = false // false: kept going by latch or the sustain pedal
+    }
+
+    static let maxKeys = 32
+    private let keys = UnsafeMutablePointer<Key>.allocate(capacity: Arp.maxKeys) // in the order they were pressed
+    private let sorted = UnsafeMutablePointer<Key>.allocate(capacity: Arp.maxKeys)
+    private let order = UnsafeMutablePointer<Int>.allocate(capacity: Arp.maxKeys * 4) // the current shuffle
+    private let sounding = UnsafeMutablePointer<Int>.allocate(capacity: Arp.maxKeys)
+    private let next = UnsafeMutablePointer<Key>.allocate(capacity: Arp.maxKeys)
+    private var count = 0, orderCount = 0, soundingCount = 0, nextCount = 0
+    private var step = 0
+    private var pos = 0 // where the random walk is
+    private var wait = 0.0 // samples to the next step
+    private var gate = 0.0 // samples until the current notes end
+    private var running = false
+    /// Its own generator: the notes it starts draw on the kernel's.
+    private var rng = XorShift(s: UInt64.random(in: 1...UInt64.max))
+
+    init() {
+        keys.initialize(repeating: Key(), count: Arp.maxKeys)
+        sorted.initialize(repeating: Key(), count: Arp.maxKeys)
+        next.initialize(repeating: Key(), count: Arp.maxKeys)
+        order.initialize(repeating: 0, count: Arp.maxKeys * 4)
+        sounding.initialize(repeating: 0, count: Arp.maxKeys)
+    }
+
+    deinit { keys.deallocate(); sorted.deallocate(); order.deallocate(); sounding.deallocate(); next.deallocate() }
+
+    func press(_ key: Int, _ vel: Double, latch: Bool) {
+        if latch {
+            // With latch, the first key after letting go of everything starts a new pattern.
+            var anyDown = false
+            for i in 0..<count where keys[i].down { anyDown = true }
+            if !anyDown { count = 0; running = false }
+        }
+        for i in 0..<count where keys[i].key == key {
+            keys[i].vel = vel
+            keys[i].down = true
+            return
+        }
+        guard count < Arp.maxKeys else { return }
+        keys[count] = Key(key: key, vel: vel, down: true)
+        count += 1
+    }
+
+    func release(_ key: Int) {
+        for i in 0..<count where keys[i].key == key { keys[i].down = false }
+    }
+
+    func clear() {
+        count = 0
+        silence()
+    }
+
+    /// Forget what is sounding (the caller has stopped it) and start from the top next time.
+    func silence() {
+        soundingCount = 0
+        running = false
+    }
+
+    /// Move on by one block of n samples. `hold` keeps released keys in the pattern.
+    @inline(__always)
+    func advance(_ n: Int, _ p: ArpParams, bpm: Double, hold: Bool, sr: Double, play: (Int, Double) -> Void, stop: (Int) -> Void) {
+        if !p.on || !hold {
+            var w = 0
+            for i in 0..<count where keys[i].down {
+                keys[w] = keys[i]
+                w += 1
+            }
+            count = w
+        }
+        if !p.on { return }
+        if count == 0 {
+            for i in 0..<soundingCount { stop(sounding[i]) }
+            silence()
+            return
+        }
+        if !running {
+            running = true
+            step = 0; pos = 0; wait = 0
+        }
+        let half = Double(n) / 2
+        if p.gate < 1 && soundingCount > 0 && gate < half {
+            for i in 0..<soundingCount { stop(sounding[i]) }
+            soundingCount = 0
+        }
+        // Steps land on the nearest block; the remainder carries over, so the tempo never drifts.
+        if wait < half {
+            let pair = step % 2 == 0 ? p.swing : 1 - p.swing
+            let length = 60 / bpm * p.rate.beats * 2 * pair * sr
+            pick(p)
+            // At full gate the old notes end just after the new ones start, so a legato patch ties them.
+            for i in 0..<soundingCount where again(sounding[i]) { stop(sounding[i]) }
+            for i in 0..<nextCount { play(next[i].key, next[i].vel) }
+            for i in 0..<soundingCount where !again(sounding[i]) { stop(sounding[i]) }
+            for i in 0..<nextCount { sounding[i] = next[i].key }
+            soundingCount = nextCount
+            wait += length
+            gate = wait - length * (1 - p.gate)
+            step += 1
+        }
+        wait -= Double(n)
+        gate -= Double(n)
+    }
+
+    private func again(_ key: Int) -> Bool {
+        for i in 0..<nextCount where next[i].key == key { return true }
+        return false
+    }
+
+    /// Fill `next` with what this step plays.
+    private func pick(_ p: ArpParams) {
+        for i in 0..<count {
+            var j = i
+            if p.mode != .played {
+                while j > 0 && sorted[j - 1].key > keys[i].key {
+                    sorted[j] = sorted[j - 1]
+                    j -= 1
+                }
+            }
+            sorted[j] = keys[i]
+        }
+        nextCount = 0
+        let octaves = max(1, min(4, p.octaves))
+        if p.mode == .chord {
+            for i in 0..<count { add(i, step % octaves) }
+        } else {
+            let i = index(p.mode, step, count * octaves)
+            add(i % count, i / count)
+        }
+    }
+
+    private func add(_ i: Int, _ octave: Int) {
+        var k = sorted[i]
+        k.key += 12 * octave
+        while k.key > 127 { k.key -= 12 }
+        if again(k.key) { return }
+        next[nextCount] = k
+        nextCount += 1
+    }
+
+    /// Outside in: lowest, highest, second lowest, second highest …
+    private func converge(_ i: Int, _ n: Int) -> Int { i % 2 == 0 ? i / 2 : n - 1 - (i - 1) / 2 }
+
+    /// There and back over n steps. Without `twice` the end notes play once per pass, not twice.
+    private func bounce(_ t: Int, _ n: Int, twice: Bool) -> Int {
+        let period = twice ? 2 * n : max(1, 2 * n - 2)
+        let x = t % period
+        return x < n ? x : (twice ? period - 1 : period) - x
+    }
+
+    private func below(_ n: Int) -> Int { min(n - 1, Int(rng.next() * Double(n))) }
+
+    /// Which of the n notes (the held keys, repeated up the octaves) step t plays.
+    private func index(_ mode: ArpMode, _ t: Int, _ n: Int) -> Int {
+        if n == 1 { return 0 }
+        switch mode {
+        case .up, .played, .chord: return t % n
+        case .down: return n - 1 - t % n
+        case .upDown: return bounce(t, n, twice: false)
+        case .downUp: return n - 1 - bounce(t, n, twice: false)
+        case .upDownRepeat: return bounce(t, n, twice: true)
+        case .downUpRepeat: return n - 1 - bounce(t, n, twice: true)
+        case .converge: return converge(t % n, n)
+        case .diverge: return converge(n - 1 - t % n, n)
+        case .conDiverge: return converge(bounce(t, n, twice: false), n)
+        case .pinkyUp: return t % 2 == 0 ? (t / 2) % (n - 1) : n - 1
+        case .thumbUp: return t % 2 == 0 ? 0 : 1 + ((t - 1) / 2) % (n - 1)
+        case .random: return below(n)
+        case .shuffle:
+            if t % n == 0 || orderCount != n {
+                orderCount = n
+                for i in 0..<n { order[i] = i }
+                var i = n - 1
+                while i > 0 {
+                    let j = below(i + 1)
+                    let x = order[i]
+                    order[i] = order[j]
+                    order[j] = x
+                    i -= 1
+                }
+            }
+            return order[t % n]
+        case .walk:
+            if t > 0 { pos += rng.next() < 0.5 ? -1 : 1 }
+            if pos < 0 { pos = 1 }
+            if pos >= n { pos = n - 2 }
+            return pos
+        }
+    }
+}
+
 /// Engine-side state of one part slot: its own effects chain and mix bus.
 final class PartState {
     let bL: UnsafeMutablePointer<Float>
@@ -736,19 +966,52 @@ final class PartState {
     var quiet = 0 // samples of continuous silence
     var gen = -1
     var shape = -1
+    // Mono only: keys that are down, in the order they were pressed.
+    private let keys = UnsafeMutablePointer<Int>.allocate(capacity: 256)
+    private var keyCount = 0
+    var last = -1.0 // the last note played, where the next glide starts (-1: none yet)
+
+    var topKey: Int? { keyCount > 0 ? keys[keyCount - 1] : nil }
+
+    func removeKey(_ key: Int) {
+        var w = 0
+        for i in 0..<keyCount where keys[i] != key {
+            keys[w] = keys[i]
+            w += 1
+        }
+        keyCount = w
+    }
+
+    /// A key is one byte and never held twice, so this can't outgrow the buffer.
+    func pushKey(_ key: Int) {
+        removeKey(key)
+        keys[keyCount] = key
+        keyCount += 1
+    }
+
+    let arp = Arp()
+    var arpOn = false
+
+    func clearKeys() {
+        keyCount = 0
+        last = -1
+        arp.clear()
+    }
 
     init(sr: Double) {
         bL = .allocate(capacity: BLOCK)
         bR = .allocate(capacity: BLOCK)
         bL.initialize(repeating: 0, count: BLOCK)
         bR.initialize(repeating: 0, count: BLOCK)
+        keys.initialize(repeating: 0, count: 256)
         delay = Delay(sr: sr)
         reverb = Reverb(sr: sr)
     }
 
-    deinit { bL.deallocate(); bR.deallocate() }
+    deinit { bL.deallocate(); bR.deallocate(); keys.deallocate() }
 
     func reset() {
+        clearKeys()
         chorus.reset()
         delay.reset()
         reverb.reset()
@@ -822,6 +1085,9 @@ public final class SynthEngineCore: @unchecked Sendable {
     public let scopeL = UnsafeMutablePointer<Float>.allocate(capacity: 2048)
     public let scopeR = UnsafeMutablePointer<Float>.allocate(capacity: 2048)
     public let scopeWrite = Atomic<Int>(0)
+
+    /// The DAW's tempo, written and read on the render thread; 0 when there is none to follow.
+    var hostTempo = 0.0
 
     public private(set) var sampleRate: Double = 0
     private var needsApply = false
@@ -900,6 +1166,13 @@ public final class SynthEngineCore: @unchecked Sendable {
                 }
             }
             if kill { for v in k.voices where v.slot == slot { v.active = false } }
+            if ps.arpOn != pp.arp.on {
+                // Hand over cleanly: keys that are down join the pattern, or fall silent when it is switched off.
+                ps.arpOn = pp.arp.on
+                for v in k.voices where v.active && v.slot == slot { v.release() }
+                while let key = ps.topKey { ps.removeKey(key) }
+                ps.arp.silence()
+            }
         }
     }
 
@@ -928,23 +1201,62 @@ public final class SynthEngineCore: @unchecked Sendable {
                 k.modWheel = Double(b) / 127
             } else if a == 64 {
                 k.sustain = b >= 64
-                if !k.sustain { for v in k.voices where v.active && v.sustained { v.release() } }
+                if !k.sustain { for v in k.voices where v.active && v.sustained && !fallBack(v, k) { v.release() } }
             } else if a == 120 || a == 123 {
                 for v in k.voices { v.active = false }
+                for ps in k.parts { ps.clearKeys() }
                 events.push(EngineEvent(kind: .panic, a: 0, b: 0))
             }
         }
     }
 
     private func noteOff(_ key: Int, _ k: Kernel) {
-        for v in k.voices where v.active && v.held && v.key == key {
+        for ps in k.parts {
+            ps.arp.release(key)
+            if !ps.arpOn { ps.removeKey(key) }
+        }
+        for v in k.voices where v.active && v.held && !v.arp && v.key == key {
             if k.sustain {
                 v.held = false
                 v.sustained = true
-            } else {
+            } else if !fallBack(v, k) {
                 v.release()
             }
         }
+    }
+
+    /// When a mono voice's key comes up, go back to the latest key still down. False if there is none.
+    private func fallBack(_ v: Voice, _ k: Kernel) -> Bool {
+        guard let s = snap, v.slot >= 0 else { return false }
+        let part = s.parts[v.slot]
+        let ps = k.parts[v.slot]
+        guard part.mono, let key = ps.topKey else { return false }
+        v.key = key
+        v.held = true
+        v.sustained = false
+        let note = clamp(Double(key + part.transpose), 0, 127)
+        v.moveTo(note, from: part.glide == 0 ? note : v.pitch)
+        ps.last = note
+        return true
+    }
+
+    /// Play a note on a mono part's sounding voice. False if it has none, so a new voice is needed.
+    private func monoNote(_ slot: Int, _ part: PartParams, _ key: Int, _ note: Double, _ vel: Double, _ k: Kernel) -> Bool {
+        var newest: Voice?
+        for o in k.voices where o.active && o.slot == slot && (newest == nil || o.age > newest!.age) { newest = o }
+        guard let v = newest else { return false }
+        // Only matters if the part was just switched from poly with notes sounding.
+        for o in k.voices where o !== v && o.active && o.slot == slot { o.release() }
+        let tied = part.legato && (v.held || v.sustained)
+        if !tied { for i in 0..<v.layerCount { v.layers[i].retrigger(vel) } }
+        v.moveTo(note, from: part.glide == 0 || (part.legato && !tied) ? note : v.pitch)
+        v.key = key
+        v.arp = k.parts[slot].arpOn
+        v.held = true
+        v.sustained = false
+        v.age = k.clock
+        k.clock += 1
+        return true
     }
 
     private func noteOn(_ key: Int, _ vel: Double, _ k: Kernel) {
@@ -953,36 +1265,57 @@ public final class SynthEngineCore: @unchecked Sendable {
             let slot = s.order[i]
             let part = s.parts[slot]
             if !part.enabled || key < part.lo || key > part.hi { continue }
-            // Retrigger: let any voice of this part already playing the key fade out.
-            for o in k.voices where o.active && o.slot == slot && o.key == key && (o.held || o.sustained) { o.release() }
-            var v: Voice? = k.voices.first { !$0.active }
-            if v == nil {
-                // Steal the oldest released voice, or failing that the oldest voice.
-                for o in k.voices {
-                    if let cur = v {
-                        if (!o.held && cur.held) || (o.held == cur.held && o.age < cur.age) { v = o }
-                    } else {
-                        v = o
-                    }
+            let ps = k.parts[slot]
+            ps.arp.press(key, vel, latch: ps.arpOn && part.arp.latch)
+            if !ps.arpOn { playNote(slot, key, vel, s, k) }
+        }
+    }
+
+    /// End a note the arpeggiator started.
+    private func stopArpNote(_ slot: Int, _ key: Int, _ k: Kernel) {
+        k.parts[slot].removeKey(key)
+        for v in k.voices where v.active && v.arp && v.held && v.slot == slot && v.key == key && !fallBack(v, k) { v.release() }
+    }
+
+    private func playNote(_ slot: Int, _ key: Int, _ vel: Double, _ s: DSPSnapshot, _ k: Kernel) {
+        let part = s.parts[slot]
+        let ps = k.parts[slot]
+        let note = clamp(Double(key + part.transpose), 0, 127)
+        let from = part.glide == 0 || ps.last < 0 || (part.mono && part.legato) ? note : ps.last
+        ps.last = note
+        if part.mono {
+            ps.pushKey(key)
+            if monoNote(slot, part, key, note, vel, k) { return }
+        }
+        // Retrigger: let any voice of this part already playing the key fade out.
+        for o in k.voices where o.active && o.slot == slot && o.key == key && (o.held || o.sustained) { o.release() }
+        var v: Voice? = k.voices.first { !$0.active }
+        if v == nil {
+            // Steal the oldest released voice, or failing that the oldest voice.
+            for o in k.voices {
+                if let cur = v {
+                    if (!o.held && cur.held) || (o.held == cur.held && o.age < cur.age) { v = o }
+                } else {
+                    v = o
                 }
             }
-            guard let voice = v else { return }
-            let note = clamp(Double(key + part.transpose), 0, 127)
-            voice.key = key
-            voice.slot = slot
-            voice.active = true
-            voice.held = true
-            voice.sustained = false
-            voice.age = k.clock
-            k.clock += 1
-            voice.layerCount = part.layerCount
-            for j in 0..<part.layerCount {
-                voice.layers[j].start(type: s.layers[slot * MAX_LAYERS + j].type, note: note, vel: vel, rng: &k.rng)
-            }
-            let ps = k.parts[slot]
-            ps.asleep = false
-            ps.quiet = 0
         }
+        guard let voice = v else { return }
+        voice.key = key
+        voice.slot = slot
+        voice.active = true
+        voice.arp = ps.arpOn
+        voice.held = true
+        voice.sustained = false
+        voice.age = k.clock
+        k.clock += 1
+        voice.layerCount = part.layerCount
+        for j in 0..<part.layerCount {
+            voice.layers[j].start(type: s.layers[slot * MAX_LAYERS + j].type, note: note, vel: vel, rng: &k.rng)
+        }
+        voice.moveTo(note, from: from)
+        ps.asleep = false
+        ps.quiet = 0
     }
 
     /// Process host parameter automation.
@@ -1029,13 +1362,17 @@ public final class SynthEngineCore: @unchecked Sendable {
                 let slot = s.order[i]
                 let part = s.parts[slot]
                 let ps = k.parts[slot]
-                if !part.enabled || ps.asleep { continue }
+                if !part.enabled { continue }
+                ps.arp.advance(n, part.arp, bpm: hostTempo > 0 ? hostTempo : part.arp.bpm, hold: part.arp.latch || k.sustain, sr: k.sr,
+                               play: { playNote(slot, $0, $1, s, k) }, stop: { stopArpNote(slot, $0, k) })
+                if ps.asleep { continue }
                 let bL = ps.bL, bR = ps.bR
                 bL.update(repeating: 0, count: n)
                 bR.update(repeating: 0, count: n)
 
                 var sounding = false
                 for v in k.voices where v.active && v.slot == slot {
+                    v.glide(n, mode: part.glide, time: part.glideTime, sr: k.sr)
                     var alive = false
                     for j in 0..<v.layerCount {
                         let lp = s.layers + (slot * MAX_LAYERS + j)

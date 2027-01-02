@@ -3,8 +3,9 @@
 //   S(sampleId, ...)  sample layer          O(ratio, level, a, d, s, r)  one FM operator
 //   E(a, d, s, r)     envelope              L(rate, pitch¢, filter, pan)  LFO
 //   X([chorus], [delay], [reverb])  effects: [mix, rate, depth], [mix, time, feedback], [mix, size, damp]
+//   M(glide, time, legato)  monophonic, with portamento or glissando
 
-import { analogLayer, FM_OPS, fmLayer, newPart, sampleLayer, type AnalogLayer, type FMLayer, type FMOp, type Fx, type Layer, type Part, type Patch, type Performance, type SampleLayer } from './types'
+import { analogLayer, defaultArp, defaultPlay, FM_OPS, fmLayer, newPart, sampleLayer, type AnalogLayer, type FMLayer, type FMOp, type Fx, type Glide, type Layer, type Part, type Patch, type Performance, type PlayParams, type SampleLayer } from './types'
 
 const SAW = 0, PUL = 1, TRI = 2, SIN = 3
 const BP = 1
@@ -26,7 +27,8 @@ const X = (ch = [0, 0.6, 0.5], dl = [0, 0.36, 0.4], rv = [0.2, 0.6, 0.4], pingPo
   delay: { mix: dl[0], time: dl[1], feedback: dl[2], pingPong },
   reverb: { mix: rv[0], size: rv[1], damp: rv[2] },
 })
-const P = (category: string, name: string, layers: Layer[], fx: Fx = X(), master = 0.8): Patch => ({ name, category, master, layers, fx })
+const P = (category: string, name: string, layers: Layer[], fx: Fx = X(), master = 0.8, play: PlayParams = defaultPlay()): Patch => ({ name, category, master, play, arp: defaultArp(), layers, fx })
+const M = (glide: Glide, time: number, legato = true): PlayParams => ({ mono: true, legato, glide, time })
 
 // Reusable FM operator sets
 const EP = [O(1, 0.9, 0.002, 1.8, 0, 0.3), O(14, 0.4, 0.002, 0.1, 0, 0.2), O(1, 0.8, 0.002, 2.4, 0, 0.3), O(1, 0.5, 0.002, 1.2, 0, 0.3), O(1, 0.75, 0.002, 2.0, 0, 0.3), O(1, 0.45, 0.002, 0.8, 0, 0.3)]
@@ -375,9 +377,46 @@ export const FACTORY: Patch[] = [
     A({ wave: PUL, pw: 0.3, unison: 1, spread: 0, filterType: BP, cutoff: 900, res: 0.85, envAmt: 0, lfo: L(4.3, 0, 0.5, 0), amp: E(0.01, 0.2, 0.9, 0.15) }),
     A({ unison: 1, spread: 0, filterType: BP, cutoff: 2300, res: 0.85, envAmt: 0, level: 0.5, lfo: L(2.9, 0, 0.3, 0), amp: E(0.01, 0.2, 0.9, 0.15) }),
   ], X([0, 0.6, 0.5], [0.15, 0.3, 0.3], [0.2, 0.6, 0.4])),
+
+  // ------------------------------------------------------------ mono
+  // Kept at the end: MIDI program changes and Audio Unit presets count positions in this list.
+  P('Bass', 'Glide Bass', [A({ unison: 1, spread: 0, sub: 0.5, cutoff: 320, res: 0.3, envAmt: 0.45, fenv: E(0.002, 0.3, 0.2, 0.15), amp: E(0.003, 0.3, 0.85, 0.1) })], X([0, 0.6, 0.5], [0, 0.3, 0.3], [0.05, 0.4, 0.5]), 0.8, M('portamento', 0.09)),
+  P('Bass', 'Acid Slide', [A({ unison: 1, spread: 0, cutoff: 240, res: 0.82, envAmt: 0.5, keyTrack: 0.3, fenv: E(0.002, 0.25, 0.08, 0.12), amp: E(0.002, 0.3, 0.75, 0.08) })], X([0, 0.6, 0.5], [0.18, 0.25, 0.35], [0.08, 0.4, 0.5]), 0.8, M('portamento', 0.06)),
+  P('Bass', '808 Slide', [A({ wave: SIN, unison: 1, spread: 0, cutoff: 1800, res: 0, envAmt: 0.1, level: 0.95, fenv: E(0.002, 0.06, 0, 0.1), amp: E(0.002, 2.2, 0.15, 0.25) })], X([0, 0.6, 0.5], [0, 0.3, 0.3], [0, 0.5, 0.4]), 0.85, M('portamento', 0.14)),
+  P('Bass', 'Fretted Gliss Bass', [A({ wave: PUL, pw: 0.35, unison: 1, spread: 0, sub: 0.3, cutoff: 380, res: 0.25, envAmt: 0.45, fenv: E(0.002, 0.35, 0.15, 0.15), amp: E(0.002, 0.6, 0.7, 0.12) })], X([0, 0.6, 0.5], [0, 0.3, 0.3], [0.08, 0.4, 0.5]), 0.8, M('glissando', 0.22)),
+  P('Lead', 'Porta Lead', [
+    A({ unison: 2, detune: 9, spread: 0.2, cutoff: 1700, res: 0.35, envAmt: 0.4, fenv: E(0.003, 0.4, 0.35, 0.2), amp: E(0.003, 0.3, 0.85, 0.15), lfo: L(5.5, 5) }),
+    A({ wave: PUL, unison: 1, spread: 0, transpose: -12, level: 0.5, cutoff: 1400, res: 0.2, envAmt: 0.3, amp: E(0.003, 0.3, 0.85, 0.15) }),
+  ], X([0, 0.6, 0.5], [0.2, 0.33, 0.35], [0.12, 0.5, 0.4]), 0.8, M('portamento', 0.1, false)),
+  P('Lead', 'West Coast Whine', [A({ unison: 1, spread: 0, transpose: 12, cutoff: 1500, res: 0.3, envAmt: 0, keyTrack: 0.8, amp: E(0.01, 0.2, 0.95, 0.15), lfo: L(5.2, 7) })], X([0.1, 0.5, 0.4], [0.15, 0.36, 0.3], [0.2, 0.55, 0.4]), 0.75, M('portamento', 0.16)),
+  P('Lead', 'Theremin', [A({ wave: SIN, unison: 1, spread: 0, noise: 0.01, cutoff: 5000, res: 0, envAmt: 0, amp: E(0.12, 0.2, 1, 0.35), lfo: L(5.8, 22) })], X([0, 0.6, 0.5], [0.12, 0.4, 0.3], [0.4, 0.75, 0.35]), 0.8, M('portamento', 0.32, false)),
+  P('Lead', 'Glissando Lead', [A({ wave: PUL, unison: 2, detune: 7, spread: 0.3, cutoff: 2800, res: 0.25, envAmt: 0.2, amp: E(0.003, 0.3, 0.9, 0.15) })], X([0.15, 0.5, 0.4], [0.2, 0.3, 0.35], [0.18, 0.5, 0.4]), 0.8, M('glissando', 0.3, false)),
+  P('Lead', 'Arcade Run', [A({ wave: PUL, pw: 0.25, unison: 1, spread: 0, transpose: 12, cutoff: 9000, res: 0, envAmt: 0, amp: E(0.002, 0.1, 0.85, 0.06) })], X([0, 0.6, 0.5], [0.22, 0.18, 0.4], [0.06, 0.4, 0.5]), 0.7, M('glissando', 0.16, false)),
+  P('FX', 'Slow Diver', [A({ unison: 5, detune: 22, spread: 0.9, cutoff: 1600, res: 0.35, envAmt: 0.2, amp: E(0.05, 0.5, 0.95, 1.2), lfo: L(0.3, 0, 0.15, 0) })], X([0.25, 0.3, 0.6], [0.3, 0.45, 0.5], [0.4, 0.85, 0.35]), 0.8, M('portamento', 0.9, false)),
 ]
 
 export const CATEGORIES = [...new Set(FACTORY.map((p) => p.category ?? 'Other'))]
+
+/** What a patch is made of. Mono patches get their own group whatever they are built from. */
+const PATCH_TYPES = ['Analog', 'Mono', 'FM', 'Sample', 'Hybrid'] as const
+function patchType(p: Patch): (typeof PATCH_TYPES)[number] {
+  if (p.play.mono) return 'Mono'
+  const types = new Set(p.layers.map((l) => l.type))
+  if (types.size !== 1) return 'Hybrid'
+  return types.has('analog') ? 'Analog' : types.has('fm') ? 'FM' : 'Sample'
+}
+
+/** The factory bank as the patch menu shows it: by type, then category. Items are indices into FACTORY. */
+export const FACTORY_GROUPS: { label: string; items: number[] }[] = PATCH_TYPES.flatMap((type) =>
+  CATEGORIES.map((cat) => ({
+    label: `Factory · ${type} · ${cat}`,
+    items: FACTORY.flatMap((p, i) => (p.category === cat && patchType(p) === type ? [i] : [])),
+  })),
+).filter((g) => g.items.length > 0)
+
+/** The User set for the patch menu, by type. Items are indices into the list. */
+export const userGroups = (list: Patch[]): { label: string; items: number[] }[] =>
+  PATCH_TYPES.map((type) => ({ label: `User · ${type}`, items: list.flatMap((p, i) => (patchType(p) === type ? [i] : [])) })).filter((g) => g.items.length > 0)
 
 // ---------------------------------------------------------------- performances
 // A performance groups factory patches into parts. Parts whose key zones overlap are
