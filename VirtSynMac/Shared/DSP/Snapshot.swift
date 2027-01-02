@@ -61,6 +61,10 @@ struct PartParams {
     var level = 0.0, pan = 0.0
     var transpose = 0, lo = 0, hi = 127
     var master = 0.8 // the patch's own volume
+    var mono = false, legato = false
+    var glide = 0 // 0 off, 1 portamento, 2 glissando
+    var glideTime = 0.1 // seconds
+    var arp = ArpParams()
     var chorus = ChorusParams()
     var delay = DelayParams()
     var reverb = ReverbParams()
@@ -161,9 +165,11 @@ final class SnapshotBuilder {
                 lastShape[s] = shape
             }
             let fx = part.patch.fx
+            let play = part.patch.play
             snap.parts[s] = PartParams(
                 present: true, enabled: part.enabled, level: part.level, pan: part.pan,
                 transpose: part.transpose, lo: part.lo, hi: part.hi, master: part.patch.master,
+                mono: play.mono, legato: play.legato, glide: play.glide == .off ? 0 : play.glide == .portamento ? 1 : 2, glideTime: play.time, arp: part.patch.arp,
                 chorus: fx.chorus, delay: fx.delay, reverb: fx.reverb,
                 layerCount: min(MAX_LAYERS, part.patch.layers.count), gen: gen[s], shape: shapeGen[s],
             )

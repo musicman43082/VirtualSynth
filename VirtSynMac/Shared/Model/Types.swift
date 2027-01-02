@@ -357,15 +357,116 @@ public struct Fx: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+public enum Glide: String, Codable, Sendable {
+    case off, portamento, glissando
+}
+
+/// How a patch responds to the keys.
+public struct PlayParams: Codable, Equatable, Hashable, Sendable {
+    public var mono = false // one note at a time, last key pressed wins
+    public var legato = false // mono only: overlapping notes don't restart the envelopes, and only they glide
+    public var glide = Glide.off // portamento slides smoothly, glissando steps through the semitones
+    public var time = 0.1 // seconds to travel between two notes, whatever the distance
+
+    public init() {}
+
+    /// Patches saved before mono and glide existed have no play settings: they stay polyphonic.
+    static func decode(_ c: KeyedDecodingContainer<AnyKey>) -> PlayParams {
+        var p = PlayParams()
+        guard let n = try? c.nestedContainer(keyedBy: AnyKey.self, forKey: AnyKey("play")) else { return p }
+        p.mono = n.bool("mono", false)
+        p.legato = n.bool("legato", false)
+        p.glide = n.str("glide").flatMap(Glide.init(rawValue:)) ?? .off
+        p.time = clampNum(n.num("time", p.time), 0.01, 2)
+        return p
+    }
+}
+
+public enum ArpMode: String, Codable, CaseIterable, Sendable {
+    case up, down, upDown, downUp, upDownRepeat, downUpRepeat, converge, diverge, conDiverge
+    case pinkyUp, thumbUp, played, chord, random, shuffle, walk
+
+    public var label: String {
+        switch self {
+        case .up: "Up"
+        case .down: "Down"
+        case .upDown: "Up-down"
+        case .downUp: "Down-up"
+        case .upDownRepeat: "Up-down, repeat ends"
+        case .downUpRepeat: "Down-up, repeat ends"
+        case .converge: "Outside in"
+        case .diverge: "Inside out"
+        case .conDiverge: "Outside in and back"
+        case .pinkyUp: "Pinky (top note between)"
+        case .thumbUp: "Thumb (low note between)"
+        case .played: "As played"
+        case .chord: "Chord"
+        case .random: "Random"
+        case .shuffle: "Random, each note once"
+        case .walk: "Random walk"
+        }
+    }
+}
+
+public enum ArpRate: String, Codable, CaseIterable, Sendable {
+    case half = "1/2", quarter = "1/4", quarterT = "1/4T", eighth = "1/8", eighthT = "1/8T"
+    case sixteenth = "1/16", sixteenthT = "1/16T", thirtySecond = "1/32"
+
+    /// Length of a step in quarter notes.
+    public var beats: Double {
+        switch self {
+        case .half: 2
+        case .quarter: 1
+        case .quarterT: 2.0 / 3
+        case .eighth: 0.5
+        case .eighthT: 1.0 / 3
+        case .sixteenth: 0.25
+        case .sixteenthT: 1.0 / 6
+        case .thirtySecond: 0.125
+        }
+    }
+
+    public var label: String { rawValue.replacingOccurrences(of: "T", with: " triplet") }
+}
+
+public struct ArpParams: Codable, Equatable, Hashable, Sendable {
+    public var on = false
+    public var mode = ArpMode.up
+    public var rate = ArpRate.sixteenth
+    public var octaves = 1 // 1...4
+    public var bpm = 120.0 // 40...240; the Audio Unit follows its host's tempo instead
+    public var gate = 0.6 // 0.05...1, how much of each step sounds
+    public var swing = 0.5 // 0.5 (straight) ... 0.75, the first step's share of each pair
+    public var latch = false // keep playing after the keys are released
+
+    public init() {}
+
+    static func decode(_ c: KeyedDecodingContainer<AnyKey>) -> ArpParams {
+        var p = ArpParams()
+        guard let n = try? c.nestedContainer(keyedBy: AnyKey.self, forKey: AnyKey("arp")) else { return p }
+        p.on = n.bool("on", false)
+        p.mode = n.str("mode").flatMap(ArpMode.init(rawValue:)) ?? p.mode
+        p.rate = n.str("rate").flatMap(ArpRate.init(rawValue:)) ?? p.rate
+        p.octaves = Int(clampNum(n.num("octaves", 1), 1, 4).rounded())
+        p.bpm = clampNum(n.num("bpm", p.bpm), 40, 240)
+        p.gate = clampNum(n.num("gate", p.gate), 0.05, 1)
+        p.swing = clampNum(n.num("swing", p.swing), 0.5, 0.75)
+        p.latch = n.bool("latch", false)
+        return p
+    }
+}
+
 public struct Patch: Codable, Equatable, Hashable, Sendable {
     public var name: String
     public var category: String?
     public var master: Double
+    public var play: PlayParams
+    public var arp: ArpParams
     public var layers: [Layer]
     public var fx: Fx
 
-    public init(name: String, category: String? = nil, master: Double = 0.8, layers: [Layer], fx: Fx = Fx()) {
-        self.name = name; self.category = category; self.master = master; self.layers = layers; self.fx = fx
+    public init(name: String, category: String? = nil, master: Double = 0.8, play: PlayParams = PlayParams(), arp: ArpParams = ArpParams(), layers: [Layer], fx: Fx = Fx()) {
+        self.name = name; self.category = category; self.master = master; self.play = play; self.arp = arp; self.layers = layers; self.fx = fx
     }
 
     /// Port of normalizePatch: validate an untrusted patch object and fill in anything missing.
@@ -384,6 +485,8 @@ public struct Patch: Codable, Equatable, Hashable, Sendable {
             name: cleanName(c.str("name")),
             category: c.str("category"),
             master: c.has("master") ? min(1, max(0, c.num("master", 0.8))) : 0.8,
+            play: PlayParams.decode(c),
+            arp: ArpParams.decode(c),
             layers: layers,
             fx: fx,
         )
@@ -401,6 +504,8 @@ public struct Patch: Codable, Equatable, Hashable, Sendable {
         try c.encode(name, forKey: AnyKey("name"))
         try c.encodeIfPresent(category, forKey: AnyKey("category"))
         try c.encode(master, forKey: AnyKey("master"))
+        try c.encode(play, forKey: AnyKey("play"))
+        try c.encode(arp, forKey: AnyKey("arp"))
         try c.encode(layers, forKey: AnyKey("layers"))
         try c.encode(fx, forKey: AnyKey("fx"))
     }

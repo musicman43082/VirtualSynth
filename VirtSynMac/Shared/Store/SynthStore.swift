@@ -61,6 +61,10 @@ public final class SynthStore {
     public private(set) var active: Set<Int> = []
     public var octave = 2
     public var notice = ""
+    /// Keep the arpeggiator's settings when changing patches.
+    public var arpHold = UserDefaults.standard.bool(forKey: SynthStore.arpHoldKey) {
+        didSet { UserDefaults.standard.set(arpHold, forKey: Self.arpHoldKey) }
+    }
     public private(set) var midiBlink = 0 // bumps on external MIDI activity
     public private(set) var sampleRate: Double = 0
     public let host: HostKind
@@ -84,9 +88,11 @@ public final class SynthStore {
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var sampleSaveWork: [String: DispatchWorkItem] = [:]
     @ObservationIgnored private var restoring = false
+    @ObservationIgnored private var applyingParameter = false
 
     static let undoBytes = 96 * 1024 * 1024
     public static let maxRecordSeconds = 12.0
+    static let arpHoldKey = "arpHold"
     static let currentFile = "current-performance.json"
 
     init(audioUnit: VirtSynAudioUnit) {
@@ -121,7 +127,8 @@ public final class SynthStore {
     private func perfChanged(_ old: Performance) {
         guard perf != old else { return }
         pushToEngine()
-        if perf.master != old.master || perf.parts.map(\.level) != old.parts.map(\.level) { syncParams() }
+        // A change that came from the host is already in the parameters; writing back would undo newer ones.
+        if !applyingParameter, perf.master != old.master || perf.parts.map(\.level) != old.parts.map(\.level) { syncParams() }
         if !perf.parts.contains(where: { $0.id == selectedPartId }) { selectedPartId = perf.parts.first?.id ?? "" }
         cacheState()
         if host == .standalone { saveCurrentSoon() }
@@ -204,6 +211,8 @@ public final class SynthStore {
 
     /// Host automation or a generic plugin view moved a parameter.
     private func applyParameter(_ address: Int, _ v: Double) {
+        applyingParameter = true
+        defer { applyingParameter = false }
         if address == 0 {
             if abs(perf.master - v) > 1e-6 { perf.master = v }
         } else if address - 1 < perf.parts.count {
@@ -259,13 +268,13 @@ public final class SynthStore {
 
     // ------------------------------------------------------------ patch library
 
-    /// Every patch in browsing order: the user's own first, then the factory bank.
+    /// Every patch by number (what MIDI program changes use): the user's own first, then the factory bank.
     public var allPatches: [Patch] { userPatches + Factory.patches }
 
     public var currentPatchIndex: Int {
         let p = patch
         let u = userPatches.firstIndex { $0.name == p.name }
-        if let u, p.category == "User" { return u }
+        if p.category == "User" { return u ?? -1 }
         if let f = Factory.patches.firstIndex(where: { $0.name == p.name }) { return userPatches.count + f }
         return u ?? -1
     }
@@ -276,9 +285,25 @@ public final class SynthStore {
         let all = allPatches
         guard !all.isEmpty else { return }
         let p = all[((i % all.count) + all.count) % all.count]
-        panic()
-        patch = p.cloned()
+        var next = p.cloned()
+        // A held arpeggio that is running plays on through the change; anything else stops.
+        if !(arpHold && patch.arp.on) { panic() }
+        if arpHold { next.arp = patch.arp }
+        patch = next
         notice = ""
+    }
+
+    /// Previous or next patch in the order of the menu, which groups the factory bank by type.
+    public func stepPatch(_ by: Int) {
+        let u = userPatches.count
+        let order = Factory.userGroups(userPatches).flatMap(\.items) + Factory.groups.flatMap { $0.items.map { u + $0 } }
+        guard !order.isEmpty else { return }
+        let cur = currentPatchIndex
+        if let at = order.firstIndex(of: cur) {
+            loadPatchAt(order[(at + by + order.count) % order.count])
+        } else {
+            loadPatchAt(by > 0 ? order[0] : order[order.count - 1])
+        }
     }
 
     func loadFactoryPatch(_ n: Int) { loadPatchAt(userPatches.count + n) }
@@ -300,7 +325,49 @@ public final class SynthStore {
         pushToEngine()
     }
 
+    /// A factory patch can be tweaked while playing, but only a copy of it in the User set can be saved.
+    public var readOnly: Bool { patch.category != "User" && currentPatchIndex >= userPatches.count }
+
+    public func copyToUser() {
+        let fresh = UserLibrary.loadPatches()
+        let name = patch.name.trimmingCharacters(in: .whitespaces)
+        var copy = patch
+        copy.name = UserLibrary.freeName(fresh, name.isEmpty ? "Untitled" : name)
+        copy.category = "User"
+        patch = copy
+        commitLibrary(UserLibrary.upsert(fresh, copy), "Copied to your User set as “\(copy.name)”. You can edit and save this one.")
+    }
+
+    public func copyAllToUser() {
+        let fresh = UserLibrary.loadPatches()
+        let list = UserLibrary.copyMissing(fresh, Factory.patches)
+        let added = list.count - fresh.count
+        commitLibrary(list, added > 0 ? "Copied \(added) factory patches to your User set. Patches you already had weren't changed." : "Your User set already has every factory patch.")
+    }
+
+    /// What a reset would do: User patches that go back to the original, factory patches added, and your own kept.
+    public var resetCounts: (back: Int, added: Int, kept: Int) {
+        let names = Set(Factory.patches.map(\.name))
+        let back = userPatches.filter { names.contains($0.name) }.count
+        return (back, Factory.patches.count - back, userPatches.count - back)
+    }
+
+    public func resetUserToFactory() {
+        let list = UserLibrary.resetToFactory(UserLibrary.loadPatches(), Factory.patches)
+        if patch.category == "User", let original = Factory.patches.first(where: { $0.name == patch.name }) {
+            panic()
+            var p = original.cloned()
+            p.category = "User"
+            patch = p
+        }
+        commitLibrary(list, "The User set is back to factory. \(list.count - Factory.patches.count) patches of your own were kept.")
+    }
+
     public func savePatch() {
+        guard !readOnly else {
+            notice = "Factory patches are read only. Use “Copy to User” to keep your version."
+            return
+        }
         let name = patch.name.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else {
             notice = "Give the patch a name before saving."

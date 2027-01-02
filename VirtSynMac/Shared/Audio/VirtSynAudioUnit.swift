@@ -192,6 +192,10 @@ public final class VirtSynAudioUnit: AUAudioUnit, @unchecked Sendable {
         let core = self.core
         let scratchL = { [unowned self] in self.renderL }
         let scratchR = { [unowned self] in self.renderR }
+        // In a DAW the arpeggiator follows the host's tempo. The standalone app's own audio engine
+        // isn't a host with a tempo worth following, so there the patch's setting counts.
+        let hosted = componentDescription.componentSubType != VirtSynComponent.inProcessDescription.componentSubType
+        let musicalContext = { [unowned self] in hosted ? self.musicalContextBlock : nil }
         return { _, timestamp, frameCount, _, outputData, eventList, _ in
             let abl = UnsafeMutableAudioBufferListPointer(outputData)
             let frames = Int(frameCount)
@@ -204,6 +208,8 @@ public final class VirtSynAudioUnit: AUAudioUnit, @unchecked Sendable {
             let outL = lRaw.assumingMemoryBound(to: Float.self)
             let outR = abl.count > 1 ? abl[1].mData!.assumingMemoryBound(to: Float.self) : outL
 
+            var tempo = 0.0
+            if let ctx = musicalContext(), ctx(&tempo, nil, nil, nil, nil, nil), tempo > 0 { core.hostTempo = tempo }
             core.beginCycle()
             let start = AUEventSampleTime(timestamp.pointee.mSampleTime)
             var done = 0

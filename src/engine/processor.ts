@@ -8,8 +8,9 @@
 // A performance holds up to four parts. Each part is a complete patch with its own
 // effects and keyboard zone; a note plays every enabled part whose zone contains it.
 
+import { Arp } from './arp'
 import { FM_ALGOS, FM_OPS } from './types'
-import type { AnalogLayer, EngineMsg, EnvParams, FMLayer, Fx, Layer, Part, Performance, SampleLayer } from './types'
+import type { AnalogLayer, EngineMsg, EnvParams, FMLayer, Fx, Layer, Part, Performance, PlayParams, SampleLayer } from './types'
 
 const SR = sampleRate
 const TAU = Math.PI * 2
@@ -154,6 +155,12 @@ abstract class LayerVoice<P extends Layer = Layer> {
     this.env.off()
   }
 
+  /** Start the envelopes again from wherever they are, for a new note on a mono voice. */
+  retrigger(vel: number) {
+    this.vel = vel
+    this.env.on()
+  }
+
   protected lfo(n: number): number {
     const v = Math.sin(this.lfoPh)
     this.lfoPh += (TAU * this.p.lfo.rate * n) / SR
@@ -210,6 +217,11 @@ class AnalogVoice extends LayerVoice<AnalogLayer> {
   release() {
     super.release()
     this.fenv.off()
+  }
+
+  retrigger(vel: number) {
+    super.retrigger(vel)
+    this.fenv.on()
   }
 
   render(oL: Float32Array, oR: Float32Array, n: number): boolean {
@@ -317,6 +329,11 @@ class FMVoice extends LayerVoice<FMLayer> {
     for (const e of this.envs) e.off()
   }
 
+  retrigger(vel: number) {
+    super.retrigger(vel)
+    for (const e of this.envs) e.on()
+  }
+
   render(oL: Float32Array, oR: Float32Array, n: number): boolean {
     const p = this.p
     const lfo = this.lfo(n)
@@ -393,6 +410,11 @@ class SampleVoice extends LayerVoice<SampleLayer> {
   private pos = -1
   private fL = new SVF()
   private fR = new SVF()
+
+  retrigger(vel: number) {
+    super.retrigger(vel)
+    this.pos = -1
+  }
 
   render(oL: Float32Array, oR: Float32Array, n: number): boolean {
     const p = this.p
@@ -476,13 +498,35 @@ class Voice {
   active = false
   held = false // key is down
   sustained = false // key is up but the sustain pedal holds it
+  arp = false // played by the arpeggiator, so the keys and pedal don't end it
   age = 0
   layers: LayerVoice[] = []
+  pitch = 60 // where the glide is now, as a note number
+  private from = 60
+  private to = 60
+  private travel = 1 // 0..1 along the glide
 
   release() {
     this.held = false
     this.sustained = false
     for (const lv of this.layers) lv.release()
+  }
+
+  /** Head for a note, starting from another pitch (the same one for no glide). */
+  moveTo(note: number, from: number) {
+    this.from = from
+    this.to = note
+    this.pitch = from
+    this.travel = from === note ? 1 : 0
+  }
+
+  /** Set the layers' note for the next n samples. */
+  glide(n: number, p: PlayParams) {
+    if (p.glide === 'off') this.travel = 1
+    this.pitch = this.from + (this.to - this.from) * this.travel
+    const note = p.glide === 'glissando' ? Math.round(this.pitch) : this.pitch
+    for (const lv of this.layers) lv.note = note
+    if (this.travel < 1) this.travel = Math.min(1, this.travel + n / (Math.max(0.001, p.time) * SR))
   }
 }
 
@@ -652,6 +696,10 @@ class PartState {
   reverb = new Reverb()
   asleep = true // no voices and the effect tails have died away
   quiet = 0 // samples of continuous silence
+  keys: number[] = [] // mono only: keys that are down, in the order they were pressed
+  last = -1 // the last note played, where the next glide starts (-1: none yet)
+  arp = new Arp()
+  arpOn = false
 
   constructor(public part: Part) {}
 }
@@ -680,18 +728,22 @@ class VirtSynProcessor extends AudioWorkletProcessor {
         this.noteOn(m.note, m.vel)
         break
       case 'noteOff':
+        for (const ps of this.parts) {
+          ps.arp.release(m.note)
+          if (!ps.arpOn) ps.keys = ps.keys.filter((k) => k !== m.note)
+        }
         for (const v of this.voices) {
-          if (v.active && v.held && v.key === m.note) {
+          if (v.active && v.held && !v.arp && v.key === m.note) {
             if (this.sustain) {
               v.held = false
               v.sustained = true
-            } else v.release()
+            } else if (!this.fallBack(v)) v.release()
           }
         }
         break
       case 'sustain':
         this.sustain = m.on
-        if (!m.on) for (const v of this.voices) if (v.active && v.sustained) v.release()
+        if (!m.on) for (const v of this.voices) if (v.active && v.sustained && !this.fallBack(v)) v.release()
         break
       case 'bend':
         bend = m.semis
@@ -701,6 +753,11 @@ class VirtSynProcessor extends AudioWorkletProcessor {
         break
       case 'panic':
         for (const v of this.voices) v.active = false
+        for (const ps of this.parts) {
+          ps.keys = []
+          ps.last = -1
+          ps.arp.clear()
+        }
         break
       case 'sample':
         samples.set(m.id, { l: m.channels[0], r: m.channels[1] ?? m.channels[0], sr: m.sr, root: m.root })
@@ -733,6 +790,13 @@ class VirtSynProcessor extends AudioWorkletProcessor {
         }
       }
       ps.part = part
+      if (ps.arpOn !== part.patch.arp.on) {
+        // Hand over cleanly: keys that are down join the pattern, or fall silent when it is switched off.
+        ps.arpOn = part.patch.arp.on
+        for (const v of this.voices) if (v.active && v.part === ps) v.release()
+        ps.keys = []
+        ps.arp.silence()
+      }
       return ps
     })
     // Parts that were removed take their voices with them.
@@ -740,33 +804,86 @@ class VirtSynProcessor extends AudioWorkletProcessor {
     this.perf = perf
   }
 
+  /** When a mono voice's key comes up, go back to the latest key still down. False if there is none. */
+  private fallBack(v: Voice): boolean {
+    const ps = v.part
+    if (!ps || !ps.part.patch.play.mono || !ps.keys.length) return false
+    v.key = ps.keys[ps.keys.length - 1]
+    v.held = true
+    v.sustained = false
+    const note = clamp(v.key + ps.part.transpose, 0, 127)
+    v.moveTo(note, ps.part.patch.play.glide === 'off' ? note : v.pitch)
+    ps.last = note
+    return true
+  }
+
+  /** Play a note on a mono part's sounding voice. False if it has none, so a new voice is needed. */
+  private monoNote(ps: PartState, key: number, note: number, vel: number): boolean {
+    let v: Voice | undefined
+    for (const o of this.voices) if (o.active && o.part === ps && (!v || o.age > v.age)) v = o
+    if (!v) return false
+    // Only matters if the part was just switched from poly with notes sounding.
+    for (const o of this.voices) if (o !== v && o.active && o.part === ps) o.release()
+    const play = ps.part.patch.play
+    const tied = play.legato && (v.held || v.sustained)
+    if (!tied) for (const lv of v.layers) lv.retrigger(vel)
+    v.moveTo(note, play.glide === 'off' || (play.legato && !tied) ? note : v.pitch)
+    v.key = key
+    v.arp = ps.arpOn
+    v.held = true
+    v.sustained = false
+    v.age = this.clock++
+    return true
+  }
+
   private noteOn(key: number, vel: number) {
     for (const ps of this.parts) {
       const part = ps.part
       if (!part.enabled || key < part.lo || key > part.hi) continue
-      let v: Voice | undefined
-      // Retrigger: let any voice of this part already playing the key fade out.
-      for (const o of this.voices) if (o.active && o.part === ps && o.key === key && (o.held || o.sustained)) o.release()
-      v = this.voices.find((o) => !o.active)
-      if (!v) {
-        // Steal the oldest released voice, or failing that the oldest voice.
-        for (const o of this.voices) {
-          const better = !v || (!o.held && v.held) || (o.held === v.held && o.age < v.age)
-          if (better) v = o
-        }
-      }
-      if (!v) return
-      const note = clamp(key + part.transpose, 0, 127)
-      v.key = key
-      v.part = ps
-      v.active = true
-      v.held = true
-      v.sustained = false
-      v.age = this.clock++
-      v.layers = part.patch.layers.map((l) => makeLayerVoice(l, note, vel))
-      ps.asleep = false
-      ps.quiet = 0
+      ps.arp.press(key, vel, ps.arpOn && part.patch.arp.latch)
+      if (!ps.arpOn) this.playNote(ps, key, vel)
     }
+  }
+
+  /** End a note the arpeggiator started. */
+  private stopArpNote(ps: PartState, key: number) {
+    ps.keys = ps.keys.filter((k) => k !== key)
+    for (const v of this.voices) if (v.active && v.arp && v.held && v.part === ps && v.key === key && !this.fallBack(v)) v.release()
+  }
+
+  private playNote(ps: PartState, key: number, vel: number) {
+    const part = ps.part
+    const note = clamp(key + part.transpose, 0, 127)
+    const play = part.patch.play
+    const from = play.glide === 'off' || ps.last < 0 || (play.mono && play.legato) ? note : ps.last
+    ps.last = note
+    if (play.mono) {
+      ps.keys = [...ps.keys.filter((k) => k !== key), key]
+      if (this.monoNote(ps, key, note, vel)) return
+    }
+    let v: Voice | undefined
+    // Retrigger: let any voice of this part already playing the key fade out.
+    for (const o of this.voices) if (o.active && o.part === ps && o.key === key && (o.held || o.sustained)) o.release()
+    v = this.voices.find((o) => !o.active)
+    if (!v) {
+      // Steal the oldest released voice, or failing that the oldest voice.
+      for (const o of this.voices) {
+        const better = !v || (!o.held && v.held) || (o.held === v.held && o.age < v.age)
+        if (better) v = o
+      }
+    }
+    if (!v) return
+    v.key = key
+    v.part = ps
+    v.active = true
+    v.arp = ps.arpOn
+    v.held = true
+    v.sustained = false
+    v.age = this.clock++
+    v.layers = part.patch.layers.map((l) => makeLayerVoice(l, note, vel))
+    v.moveTo(note, from)
+    ps.asleep = false
+    ps.quiet = 0
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
@@ -790,7 +907,10 @@ class VirtSynProcessor extends AudioWorkletProcessor {
 
     for (const ps of this.parts) {
       const part = ps.part
-      if (!part.enabled || ps.asleep) continue
+      if (!part.enabled) continue
+      const arp = part.patch.arp
+      ps.arp.advance(n, arp, arp.latch || this.sustain, SR, (key, vel) => this.playNote(ps, key, vel), (key) => this.stopArpNote(ps, key))
+      if (ps.asleep) continue
       if (ps.bL.length < n) {
         ps.bL = new Float32Array(n)
         ps.bR = new Float32Array(n)
@@ -803,6 +923,7 @@ class VirtSynProcessor extends AudioWorkletProcessor {
       let sounding = false
       for (const v of this.voices) {
         if (!v.active || v.part !== ps) continue
+        v.glide(n, part.patch.play)
         let alive = false
         for (const lv of v.layers) {
           if (lv.p.enabled && lv.render(bL, bR, n)) alive = true

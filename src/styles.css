@@ -356,6 +356,31 @@ main {
   position: relative;
 }
 
+.bank {
+  width: 118px;
+  color: var(--scope);
+}
+.bank.factory {
+  color: var(--muted);
+}
+input[type='text']:read-only {
+  color: var(--muted);
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pick > span {
+  color: var(--muted);
+  width: 36px;
+}
+.pick > select {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- FM ---------- */
 
 .algos {

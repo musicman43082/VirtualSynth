@@ -23,6 +23,32 @@ public enum Factory {
     public static var patches: [Patch] { bank.patches }
     public static var performances: [Performance] { bank.performances }
     public static var categories: [String] { bank.categories }
+
+    /// What a patch is made of. Mono patches get their own group whatever they are built from.
+    private static func type(of p: Patch) -> String {
+        if p.play.mono { return "Mono" }
+        let types = Set(p.layers.map(\.type))
+        guard types.count == 1, let t = types.first else { return "Hybrid" }
+        return t.label
+    }
+
+    private static let types = ["Analog", "Mono", "FM", "Sample", "Hybrid"]
+
+    /// The User set for the patch menu, by type. Items are indices into the list.
+    public static func userGroups(_ list: [Patch]) -> [(label: String, items: [Int])] {
+        let typed = list.map(type(of:))
+        return types.map { t in (label: "User · \(t)", items: list.indices.filter { typed[$0] == t }) }.filter { !$0.items.isEmpty }
+    }
+
+    /// The factory bank as the patch menu shows it: by type, then category. Items are indices into `patches`.
+    public static let groups: [(label: String, items: [Int])] = {
+        let typed = patches.map(type(of:))
+        return types.flatMap { t in
+            categories.map { cat in
+                (label: "Factory · \(t) · \(cat)", items: patches.indices.filter { typed[$0] == t && patches[$0].category == cat })
+            }
+        }.filter { !$0.items.isEmpty }
+    }()
 }
 
 final class BundleToken {}
@@ -141,6 +167,26 @@ public enum UserLibrary {
         var p = patch.cloned()
         p.category = "User"
         return (list.filter { $0.name != p.name } + [p]).sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+    }
+
+    /// The name itself, or with a number added if the User set already has it.
+    public static func freeName(_ list: [Patch], _ name: String) -> String {
+        let taken = Set(list.map(\.name))
+        if !taken.contains(name) { return name }
+        var n = 2
+        while taken.contains("\(name.prefix(56)) \(n)") { n += 1 }
+        return "\(name.prefix(56)) \(n)"
+    }
+
+    /// Add every factory patch the User set doesn't have yet. Nothing already there changes.
+    public static func copyMissing(_ list: [Patch], _ factory: [Patch]) -> [Patch] {
+        let have = Set(list.map(\.name))
+        return factory.filter { !have.contains($0.name) }.reduce(list) { upsert($0, $1) }
+    }
+
+    /// Put every factory patch back to its original in the User set. Patches under other names stay.
+    public static func resetToFactory(_ list: [Patch], _ factory: [Patch]) -> [Patch] {
+        factory.reduce(list) { upsert($0, $1) }
     }
 
     public static func upsert(_ list: [Performance], _ perf: Performance) -> [Performance] {

@@ -80,10 +80,57 @@ export interface Fx {
   reverb: { mix: number; size: number; damp: number }
 }
 
+export type Glide = 'off' | 'portamento' | 'glissando'
+
+/** How a patch responds to the keys. */
+export interface PlayParams {
+  mono: boolean // one note at a time, last key pressed wins
+  legato: boolean // mono only: overlapping notes don't restart the envelopes, and only they glide
+  glide: Glide // portamento slides smoothly, glissando steps through the semitones
+  time: number // seconds to travel between two notes, whatever the distance
+}
+
+export const ARP_MODES = [
+  ['up', 'Up'],
+  ['down', 'Down'],
+  ['upDown', 'Up-down'],
+  ['downUp', 'Down-up'],
+  ['upDownRepeat', 'Up-down, repeat ends'],
+  ['downUpRepeat', 'Down-up, repeat ends'],
+  ['converge', 'Outside in'],
+  ['diverge', 'Inside out'],
+  ['conDiverge', 'Outside in and back'],
+  ['pinkyUp', 'Pinky (top note between)'],
+  ['thumbUp', 'Thumb (low note between)'],
+  ['played', 'As played'],
+  ['chord', 'Chord'],
+  ['random', 'Random'],
+  ['shuffle', 'Random, each note once'],
+  ['walk', 'Random walk'],
+] as const
+export type ArpMode = (typeof ARP_MODES)[number][0]
+
+/** Length of a step in quarter notes (T = triplet). */
+export const ARP_BEATS = { '1/2': 2, '1/4': 1, '1/4T': 2 / 3, '1/8': 1 / 2, '1/8T': 1 / 3, '1/16': 1 / 4, '1/16T': 1 / 6, '1/32': 1 / 8 } as const
+export type ArpRate = keyof typeof ARP_BEATS
+
+export interface ArpParams {
+  on: boolean
+  mode: ArpMode
+  rate: ArpRate
+  octaves: number // 1..4
+  bpm: number // 40..240; the Audio Unit follows its host's tempo instead
+  gate: number // 0.05..1, how much of each step sounds
+  swing: number // 0.5 (straight) .. 0.75, the first step's share of each pair
+  latch: boolean // keep playing after the keys are released
+}
+
 export interface Patch {
   name: string
   category?: string
   master: number
+  play: PlayParams
+  arp: ArpParams
   layers: Layer[]
   fx: Fx
 }
@@ -249,6 +296,10 @@ export const defaultFx = (): Fx => ({
   delay: { mix: 0, time: 0.36, feedback: 0.4, pingPong: true },
   reverb: { mix: 0.2, size: 0.6, damp: 0.4 },
 })
+
+export const defaultPlay = (): PlayParams => ({ mono: false, legato: false, glide: 'off', time: 0.1 })
+
+export const defaultArp = (): ArpParams => ({ on: false, mode: 'up', rate: '1/16', octaves: 1, bpm: 120, gate: 0.6, swing: 0.5, latch: false })
 
 // Messages posted to the worklet.
 export type EngineMsg =
